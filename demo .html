@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MSJ排班">
+<meta name="theme-color" content="#0b2545">
+<title>MSJ 排班系統</title>
+<style>
+:root{--navy:#0b2545;--teal:#13a89e;--bg:#f3f5f9;--card:#fff;--line:#e3e7ee;--txt:#1b2333;--sub:#6b7486;--warn:#fff4e0;--warnTxt:#8a5300;--red:#d64545;--ok:#1e8e5a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:8px}
+header h1{font-size:18px;margin:0;flex:1}
+.badge{background:#f5b301;color:#3a2a00;font-size:11px;padding:2px 7px;border-radius:9px}
+main{padding:12px 12px calc(env(safe-area-inset-bottom) + 90px)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:9px 0 7px;font-size:12px;color:var(--sub);position:relative}
+nav button b{display:block;font-size:20px;line-height:1.1;font-weight:400}
+nav button.on{color:var(--navy);font-weight:600}
+nav .dot{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:10px;min-width:16px;height:16px;line-height:16px;border-radius:8px;padding:0 4px}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}
+.time{font-weight:700;font-size:17px;color:var(--navy);min-width:62px}
+.name{font-weight:600}.sub{color:var(--sub);font-size:13px}
+.addr{margin-top:6px;font-size:14px}.access{font-size:14px;margin-top:4px}
+.note{margin-top:6px;background:var(--warn);color:var(--warnTxt);padding:7px 9px;border-radius:9px;font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--navy);padding:8px 12px;border-radius:10px;font-size:14px;text-decoration:none;font-weight:500}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.teal{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn.danger{color:var(--red);border-color:#f0c9c9}
+.btn.ghost{color:var(--sub)}
+.btn.full{width:100%;padding:12px;font-size:16px}
+.job.done{opacity:.55}
+.tag{font-size:12px;padding:2px 8px;border-radius:9px;background:#eef1f6;color:var(--sub);white-space:nowrap}
+.tag.ok{background:#e2f5ea;color:var(--ok)}.tag.red{background:#fde7e7;color:var(--red)}.tag.teal{background:#e0f5f3;color:#0c7a72}
+.crewH{display:flex;align-items:center;gap:8px;margin:16px 4px 8px;font-weight:700}
+.crewH i{width:10px;height:10px;border-radius:5px;display:inline-block}
+.crewH span{font-weight:400;color:var(--sub);font-size:13px}
+.empty{color:var(--sub);font-size:14px;padding:10px 4px}
+.datebar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.datebar .d{flex:1;text-align:center;font-weight:700;font-size:17px}
+.week{display:flex;gap:5px;margin-bottom:10px}
+.week button{flex:1;border:0;background:#fff;border-radius:10px;padding:6px 0;font-size:12px;color:var(--sub)}
+.week button b{display:block;font-size:16px;color:var(--txt)}
+.week button.on{background:var(--navy);color:#cfd8e6}.week button.on b{color:#fff}
+.week button em{display:block;font-style:normal;font-size:10px;height:12px;color:var(--teal)}
+.banner{background:#fff1f1;border:1px solid #f6caca;color:#9b2c2c;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;display:flex;align-items:center;gap:8px}
+.fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 72px);z-index:7;background:var(--teal);color:#fff;border:0;border-radius:28px;padding:14px 20px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(19,168,158,.4)}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--txt)}
+textarea{min-height:80px;resize:vertical}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+.two{display:flex;gap:8px}.two>div{flex:1}
+#mask{position:fixed;inset:0;background:rgba(10,20,40,.45);z-index:20;display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--bg);border-radius:18px 18px 0 0;max-height:92vh;overflow:auto;padding:14px 16px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(105%);transition:transform .22s ease}
+#sheet.open{transform:none}
+.sheetH{display:flex;align-items:center;margin-bottom:4px}.sheetH h2{flex:1;font-size:18px;margin:0}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 130px);transform:translateX(-50%);background:#1b2333;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:30;display:none;max-width:90vw;text-align:center}
+.login{max-width:380px;margin:12vh auto 0;padding:0 20px}
+.login h1{color:var(--navy);text-align:center;margin-bottom:2px}
+.login p{text-align:center;color:var(--sub);margin-top:0}
+.search{margin-bottom:10px}
+.small{font-size:13px;color:var(--sub)}
+h3{margin:18px 4px 8px;font-size:15px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="mask" data-a="closeSheet"></div>
+<div id="sheet"></div>
+<div id="toast"></div>
+
+<script type="module">
+/* =====================================================================
+   1) 把 Firebase 專案設定貼在這裡（Firebase Console → 專案設定 → 你的應用程式）
+      apiKey 留空 = 示範模式（資料只存在這支手機，用來試用）
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+const FB_VER = "10.12.2";
+const REMIND_DAYS_AHEAD = 3;   // 定期客戶：到期前幾天開始提醒
+const JOB_HISTORY_DAYS = 400;  // 讀取多少天前的工作紀錄（報表可查約 13 個月）
+
+/* ---------------- 常數 ---------------- */
+const SERVICES = [
+  ["regular","定期居家清潔","regular home clean"],
+  ["deep","深層清潔","deep clean"],
+  ["eol","退租清潔","end of lease clean"],
+  ["commercial","商業清潔","commercial clean"],
+  ["strata","Strata 公共區域","strata clean"],
+  ["ndis","長照 / NDIS","aged care / NDIS clean"],
+  ["other","其他","clean"]
+];
+const FREQS = [[7,"每週"],[14,"每兩週"],[21,"每三週"],[28,"每四週"]];
+const CREW_COLORS = ["#13a89e","#3b6fd8","#e08a1e","#9b51e0","#d64545","#2d9cdb","#6fb03b","#b5651d","#e0559b","#4f5d75"];
+const DEFAULT_SMS = "Hi {name}, this is MSJ Spotless Solution. Just confirming your {frequency} {service} on {date} at {time}. Please reply YES to confirm, or call us on 0410 676 909 if anything changes. Thank you!";
+
+/* ---------------- 小工具 ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const todayStr = () => ymd(new Date());
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return ymd(d); };
+const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
+const zhDate = s => parse(s).toLocaleDateString("zh-TW", {month:"long", day:"numeric", weekday:"short"});
+const enDate = s => parse(s).toLocaleDateString("en-AU", {weekday:"long", day:"numeric", month:"long"});
+const time12 = t => { if(!t) return ""; let [h,m] = t.split(":").map(Number); const ap = h>=12?"pm":"am"; h = h%12||12; return `${h}:${pad(m)}${ap}`; };
+const svc = k => SERVICES.find(s => s[0]===k) || SERVICES[SERVICES.length-1];
+const telNum = p => String(p||"").replace(/[^\d+]/g,"");
+const smsHref = (phone, msg) => `sms:${telNum(phone)}${isIOS?"&":"?"}body=${encodeURIComponent(msg)}`;
+const mapUrl = a => "https://maps.apple.com/?daddr=" + encodeURIComponent(a||"");
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.style.display="block"; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display="none",2600); }
+
+/* ---------------- 資料層（Firebase 或 示範模式） ---------------- */
+let api;
+const DEMO = !FIREBASE_CONFIG.apiKey;
+
+async function initFirebase(){
+  const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  const [{initializeApp}, fa, fs] = await Promise.all([
+    import(base+"firebase-app.js"), import(base+"firebase-auth.js"), import(base+"firebase-firestore.js")
+  ]);
+  const app = initializeApp(FIREBASE_CONFIG);
+  const auth = fa.getAuth(app);
+  let db;
+  try { db = fs.initializeFirestore(app, {localCache: fs.persistentLocalCache({tabManager: fs.persistentMultipleTabManager()})}); }
+  catch(e){ db = fs.getFirestore(app); }
+  api = {
+    onAuth: cb => fa.onAuthStateChanged(auth, cb),
+    login: (e,p) => fa.signInWithEmailAndPassword(auth, e, p),
+    logout: () => fa.signOut(auth),
+    resetPw: e => fa.sendPasswordResetEmail(auth, e),
+    getRole: async u => { const s = await fs.getDoc(fs.doc(db,"users",u)); return s.exists() ? s.data().role : null; },
+    watch: (coll, cb, since) => {
+      let q = fs.collection(db, coll);
+      if(since) q = fs.query(q, fs.where("date", ">=", since));
+      return fs.onSnapshot(q, snap => cb(snap.docs.map(d => ({id:d.id, ...d.data()}))), err => toast("讀取失敗："+err.code));
+    },
+    add: (coll, data) => fs.addDoc(fs.collection(db,coll), {...data, createdAt: fs.serverTimestamp(), createdBy: auth.currentUser?.email||""}),
+    update: (coll, id, data) => fs.updateDoc(fs.doc(db,coll,id), {...data, updatedAt: fs.serverTimestamp(), updatedBy: auth.currentUser?.email||""}),
+    set: (coll, id, data) => fs.setDoc(fs.doc(db,coll,id), data, {merge:true}),
+    remove: (coll, id) => fs.deleteDoc(fs.doc(db,coll,id))
+  };
+}
+
+function initDemo(){
+  const KEY = "msj_demo_v1";
+  let mem = null;
+  const load = () => { if(mem) return mem; try { mem = JSON.parse(localStorage.getItem(KEY)); } catch(e){} if(!mem) mem = seed(); return mem; };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch(e){} };
+  const watchers = {};
+  const emit = coll => (watchers[coll]||[]).forEach(w => w());
+  const list = coll => Object.entries(load()[coll]||{}).map(([id,v]) => ({id, ...v}));
+  function seed(){
+    const t = todayStr();
+    const d = {crews:{}, clients:{}, jobs:{}, settings:{}};
+    d.crews.a = {name:"Crew Alpha", leader:"Sammy", leaderPhone:"", members:[{name:"May",phone:""}], order:0};
+    d.crews.b = {name:"Crew Beta", leader:"Jack", leaderPhone:"", members:[{name:"Linda",phone:""}], order:1};
+    d.clients.c1 = {name:"Sarah (示範)", phone:"0400 000 001", address:"1 Example St, Epping NSW 2121", serviceType:"regular", price:180, recurring:true, freqDays:14, accessInfo:"鑰匙在門口密碼盒 1234", notes:"有一隻貓，別讓牠跑出去", lastServiceDate:addDays(t,-13)};
+    d.clients.c2 = {name:"David (示範)", phone:"0400 000 002", address:"2 Sample Rd, Eastwood NSW 2122", serviceType:"eol", recurring:false, freqDays:0, accessInfo:"", notes:"", lastServiceDate:""};
+    d.clients.c3 = {name:"Green Strata (示範)", phone:"0400 000 003", address:"3 Demo Ave, Carlingford NSW 2118", serviceType:"strata", recurring:true, freqDays:7, accessInfo:"Fob 在管理員處", notes:"垃圾房要沖洗", lastServiceDate:""};
+    d.jobs.j1 = {date:t, time:"09:00", crewId:"a", clientId:"c2", clientName:"David (示範)", phone:"0400 000 002", address:"2 Sample Rd, Eastwood NSW 2122", serviceType:"eol", price:420, notes:"烤箱要特別處理", status:"done"};
+    d.jobs.j2 = {date:t, time:"10:30", crewId:"b", clientId:"c3", clientName:"Green Strata (示範)", phone:"0400 000 003", address:"3 Demo Ave, Carlingford NSW 2118", serviceType:"strata", price:250, notes:"", status:"scheduled"};
+    return d;
+  }
+  let authCb = null, demoUser = null;
+  api = {
+    onAuth: cb => { authCb = cb; try { demoUser = JSON.parse(sessionStorage.getItem("msj_demo_user")); } catch(e){} cb(demoUser); },
+    login: async e => { demoUser = {uid:"demo", email:e||"demo"}; try{ sessionStorage.setItem("msj_demo_user", JSON.stringify(demoUser)); }catch(x){} authCb(demoUser); },
+    logout: async () => { demoUser = null; try{ sessionStorage.removeItem("msj_demo_user"); }catch(x){} authCb(null); },
+    resetPw: async () => toast("示範模式沒有密碼"),
+    getRole: async () => "admin",
+    watch: (coll, cb, since) => {
+      const w = () => cb(list(coll).filter(x => !since || (x.date||"") >= since));
+      (watchers[coll] ||= []).push(w); setTimeout(w, 0);
+      return () => { watchers[coll] = watchers[coll].filter(x => x!==w); };
+    },
+    add: async (coll, data) => { load(); (mem[coll] ||= {})[uid()] = data; save(); emit(coll); },
+    update: async (coll, id, data) => { load(); mem[coll][id] = {...mem[coll][id], ...data}; save(); emit(coll); },
+    set: async (coll, id, data) => { load(); (mem[coll] ||= {})[id] = {...(mem[coll][id]||{}), ...data}; save(); emit(coll); },
+    remove: async (coll, id) => { load(); delete mem[coll][id]; save(); emit(coll); },
+    reset: () => { mem = seed(); save(); ["crews","clients","jobs","settings"].forEach(emit); }
+  };
+}
+
+/* ---------------- 狀態 ---------------- */
+const S = { user:null, role:null, tab:"today", date:todayStr(), crews:[], clients:[], jobs:[], settings:{}, q:"", loading:true, rp:"month", rpFrom:"", rpTo:"" };
+const money = n => "$" + (Number(n)||0).toLocaleString("en-AU",{minimumFractionDigits:2, maximumFractionDigits:2});
+let unsubs = [];
+
+function subscribe(){
+  unsubs.forEach(u => u()); unsubs = [];
+  unsubs.push(api.watch("crews", r => { S.crews = r.sort((a,b)=>(a.order??0)-(b.order??0) || a.name.localeCompare(b.name)); render(); }));
+  unsubs.push(api.watch("clients", r => { S.clients = r.sort((a,b)=>a.name.localeCompare(b.name)); render(); }));
+  unsubs.push(api.watch("jobs", r => { S.jobs = r; render(); }, addDays(todayStr(), -JOB_HISTORY_DAYS)));
+  unsubs.push(api.watch("settings", r => { S.settings = r.find(x=>x.id==="main") || {}; render(); }));
+}
+
+/* ---------------- 定期提醒邏輯 ---------------- */
+function dueList(){
+  const t = todayStr(), horizon = addDays(t, REMIND_DAYS_AHEAD);
+  return S.clients.filter(c => c.recurring && c.freqDays > 0).map(c => {
+    const js = S.jobs.filter(j => j.clientId === c.id);
+    if(js.some(j => j.date >= t)) return null;          // 已經排了未來的工作
+    let last = c.lastServiceDate || "";
+    js.forEach(j => { if(j.date > last) last = j.date; });
+    const lastJob = js.filter(j=>j.date===last)[0];
+    const next = last ? addDays(last, c.freqDays) : t;
+    if(next > horizon) return null;
+    return {c, last, next, overdue: next < t, crewId: lastJob?.crewId || ""};
+  }).filter(Boolean).sort((a,b) => a.next.localeCompare(b.next));
+}
+
+/* ---------------- 畫面 ---------------- */
+function render(){
+  const app = $("#app");
+  if(S.loading){ app.innerHTML = `<div class="login"><p>載入中…</p></div>`; return; }
+  if(!S.user){ app.innerHTML = loginView(); return; }
+  if(S.role !== "admin"){
+    app.innerHTML = `<div class="login"><h1>MSJ</h1><p>此帳號（${esc(S.user.email)}）尚未開通管理員權限。<br>請在 Firestore 的 users 集合加上此帳號的 role: admin。</p><button class="btn full" data-a="logout">登出</button></div>`;
+    return;
+  }
+  const due = dueList();
+  const titles = {today:"每日排班", clients:"客戶", remind:"定期提醒", report:"完成與營收", settings:"設定"};
+  let body = "";
+  if(S.tab==="today") body = todayView(due);
+  if(S.tab==="clients") body = clientsView();
+  if(S.tab==="remind") body = remindView(due);
+  if(S.tab==="settings") body = settingsView();
+  if(S.tab==="report") body = reportView();
+  const fab = S.tab==="today" ? `<button class="fab" data-a="newJob">＋ 新增工作</button>` :
+              S.tab==="clients" ? `<button class="fab" data-a="newClient">＋ 新增客戶</button>` :
+              S.tab==="settings" ? `<button class="fab" data-a="newCrew">＋ 新增小組</button>` : "";
+  const tab = (k, icon, label, dot) => `<button class="${S.tab===k?"on":""}" data-a="tab" data-id="${k}"><b>${icon}</b>${label}${dot?`<span class="dot">${dot}</span>`:""}</button>`;
+  app.innerHTML = `
+    <header><h1>MSJ · ${titles[S.tab]}</h1>${DEMO?`<span class="badge">示範模式</span>`:""}</header>
+    <main>${body}</main>
+    ${fab}
+    <nav>${tab("today","📅","排班")}${tab("clients","👥","客戶")}${tab("remind","🔔","提醒", due.length||"")}${tab("report","📊","報表")}${tab("settings","⚙️","設定")}</nav>`;
+}
+
+function loginView(){
+  return `<div class="login">
+    <h1>MSJ 排班系統</h1><p>Trust. Connect. Clean.</p>
+    ${DEMO?`<div class="note">示範模式：尚未設定 Firebase，任意輸入即可登入試用，資料只存在這支手機。</div>`:""}
+    <form id="loginF" onsubmit="return false">
+      <label>Email</label><input name="email" type="email" autocomplete="username" autocapitalize="off">
+      <label>密碼</label><input name="pw" type="password" autocomplete="current-password">
+      <div style="height:16px"></div>
+      <button class="btn pri full" data-a="login">登入</button>
+      <div style="height:8px"></div>
+      <button class="btn ghost full" data-a="resetPw">忘記密碼</button>
+    </form></div>`;
+}
+
+function crewOf(id){ return S.crews.find(c => c.id===id); }
+function crewColor(id){ const i = S.crews.findIndex(c=>c.id===id); return i<0 ? "#9aa3b2" : CREW_COLORS[i % CREW_COLORS.length]; }
+
+function todayView(due){
+  const d = S.date, t = todayStr();
+  // 週列（以所選日期所在週，週一開始）
+  const dt = parse(d); const mon = addDays(d, -((dt.getDay()+6)%7));
+  let week = "";
+  for(let i=0;i<7;i++){
+    const x = addDays(mon,i), n = S.jobs.filter(j=>j.date===x).length, p = parse(x);
+    week += `<button class="${x===d?"on":""}" data-a="pickDate" data-id="${x}">${"日一二三四五六"[p.getDay()]}<b>${p.getDate()}</b><em>${n?"●".repeat(Math.min(n,3)):""}</em></button>`;
+  }
+  const jobs = S.jobs.filter(j => j.date===d).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  let html = `
+    ${due.length?`<div class="banner">🔔 有 ${due.length} 位定期客戶該排班了 <span class="grow"></span><button class="btn" data-a="tab" data-id="remind">查看</button></div>`:""}
+    <div class="datebar">
+      <button class="btn" data-a="shiftDate" data-id="-7">‹ 上週</button>
+      <div class="d">${zhDate(d)}</div>
+      <button class="btn" data-a="shiftDate" data-id="7">下週 ›</button>
+    </div>
+    <div class="week">${week}</div>
+    ${d!==t?`<button class="btn full" data-a="pickDate" data-id="${t}">回到今天</button>`:""}`;
+  const groups = S.crews.map(c => ({c, list: jobs.filter(j=>j.crewId===c.id)}));
+  const unassigned = jobs.filter(j => !crewOf(j.crewId));
+  if(!S.crews.length) html += `<div class="empty">還沒有小組，請到「設定」新增。</div>`;
+  groups.forEach(({c,list}) => {
+    html += `<div class="crewH"><i style="background:${crewColor(c.id)}"></i>${esc(c.name)} <span>隊長 ${esc(c.leader||"-")} · ${list.length} 個工作</span></div>`;
+    html += list.length ? list.map(jobCard).join("") : `<div class="empty">今天沒有工作</div>`;
+  });
+  if(unassigned.length){
+    html += `<div class="crewH"><i style="background:#9aa3b2"></i>未分配小組</div>` + unassigned.map(jobCard).join("");
+  }
+  return html;
+}
+
+function jobCard(j){
+  const c = S.clients.find(x => x.id===j.clientId) || {};
+  const notes = [c.notes, j.notes].filter(Boolean);
+  const done = j.status==="done";
+  return `<div class="card job ${done?"done":""}">
+    <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
+      <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}${j.price?" · "+money(j.price):""}</div></div>
+      ${done?`<span class="tag ok">已完成</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
+    ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
+    ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
+    ${notes.length?`<div class="note">⚠️ 注意事項：${notes.map(esc).join("<br>")}</div>`:""}
+    <div class="btns">
+      ${j.address?`<a class="btn" href="${mapUrl(j.address)}" target="_blank" rel="noopener">導航</a>`:""}
+      ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">致電</a>`:""}
+      ${j.phone?`<button class="btn teal" data-a="sms" data-id="${j.id}">簡訊${j.smsSentAt?" ✓":""}</button>`:""}
+      <button class="btn" data-a="toggleDone" data-id="${j.id}">${done?"取消完成":"完成 ✔"}</button>
+      <button class="btn ghost" data-a="editJob" data-id="${j.id}">編輯</button>
+    </div></div>`;
+}
+
+function clientsView(){
+  const q = S.q.toLowerCase();
+  const list = S.clients.filter(c => !q || [c.name,c.address,c.phone].join(" ").toLowerCase().includes(q));
+  return `<input class="search" placeholder="搜尋姓名 / 地址 / 電話" value="${esc(S.q)}" data-input="q">
+    <div class="small" style="margin:0 4px 8px">共 ${S.clients.length} 位客戶</div>
+    ${list.map(c => `<div class="card">
+      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(svc(c.serviceType)[1])}</div></div>
+        ${c.recurring?`<span class="tag teal">定期 · ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
+      ${c.address?`<div class="addr">📍 ${esc(c.address)}</div>`:""}
+      ${c.phone?`<div class="access">📞 ${esc(c.phone)}</div>`:""}
+      ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
+      ${c.notes?`<div class="note">⚠️ ${esc(c.notes)}</div>`:""}
+      <div class="btns">
+        <button class="btn pri" data-a="jobForClient" data-id="${c.id}">排班</button>
+        ${c.phone?`<a class="btn" href="tel:${telNum(c.phone)}">致電</a>`:""}
+        <button class="btn ghost" data-a="editClient" data-id="${c.id}">編輯</button>
+      </div></div>`).join("") || `<div class="empty">沒有符合的客戶</div>`}`;
+}
+const freqEn = n => ({7:"weekly",14:"fortnightly",21:"3-weekly",28:"4-weekly"})[Number(n)] || `every-${n}-days`;
+const freqLabel = n => (FREQS.find(f=>f[0]===Number(n))||[0,`每 ${n} 天`])[1];
+
+function remindView(due){
+  if(!due.length) return `<div class="card"><div class="name">✅ 目前沒有需要排班的定期客戶</div><div class="sub">定期客戶到期前 ${REMIND_DAYS_AHEAD} 天會出現在這裡。</div></div>`;
+  const t = todayStr();
+  return due.map(({c,last,next,overdue,crewId}) => {
+    const diff = daysBetween(t, next);
+    const label = overdue ? `已過期 ${-diff} 天` : diff===0 ? "今天到期" : `${diff} 天後到期`;
+    return `<div class="card">
+      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(freqLabel(c.freqDays))} · ${esc(svc(c.serviceType)[1])}</div></div>
+        <span class="tag ${overdue?"red":"teal"}">${label}</span></div>
+      <div class="access">上次清潔：${last?zhDate(last):"（無紀錄）"}　應清潔：${zhDate(next)}</div>
+      ${crewOf(crewId)?`<div class="sub">上次小組：${esc(crewOf(crewId).name)}</div>`:""}
+      <div class="btns"><button class="btn pri" data-a="jobFromDue" data-id="${c.id}" data-date="${next<t?t:next}" data-crew="${esc(crewId)}">立即排班</button>
+      ${c.phone?`<a class="btn" href="tel:${telNum(c.phone)}">致電</a>`:""}</div></div>`;
+  }).join("");
+}
+
+function settingsView(){
+  return `<h3>小組（Crew）</h3>
+    ${S.crews.map(c => `<div class="card"><div class="row"><i style="width:12px;height:12px;border-radius:6px;background:${crewColor(c.id)}"></i>
+      <div class="grow"><div class="name">${esc(c.name)}</div>
+      <div class="sub">隊長：${esc(c.leader||"-")} ${c.leaderPhone?"· "+esc(c.leaderPhone):""}</div>
+      <div class="sub">組員：${(c.members||[]).map(m=>esc(m.name)).join("、")||"-"}</div></div>
+      <button class="btn ghost" data-a="editCrew" data-id="${c.id}">編輯</button></div></div>`).join("") || `<div class="empty">尚無小組</div>`}
+    <h3>簡訊範本（英文）</h3>
+    <div class="card"><div class="small">可用代碼：{name} {service} {frequency} {date} {time}<br>{frequency} 會自動變成 weekly / fortnightly…，一次性客戶會留空</div>
+      <textarea id="smsTpl" style="margin-top:8px;min-height:120px">${esc(S.settings.smsTemplate||DEFAULT_SMS)}</textarea>
+      <div class="btns"><button class="btn pri" data-a="saveTpl">儲存範本</button><button class="btn ghost" data-a="resetTpl">恢復預設</button></div></div>
+    <h3>帳號</h3>
+    <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
+      <div class="btns"><button class="btn danger" data-a="logout">登出</button>
+      ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v1.4</div>`;
+}
+
+
+/* ---------------- 報表：完成工作 + 營收 ---------------- */
+function rpRange(){
+  const t = todayStr(), d = parse(t);
+  const mon = addDays(t, -((d.getDay()+6)%7));
+  const mStart = ymd(new Date(d.getFullYear(), d.getMonth(), 1));
+  const mEnd = ymd(new Date(d.getFullYear(), d.getMonth()+1, 0));
+  const pmStart = ymd(new Date(d.getFullYear(), d.getMonth()-1, 1));
+  const pmEnd = ymd(new Date(d.getFullYear(), d.getMonth(), 0));
+  return {week:[mon, addDays(mon,6)], lastweek:[addDays(mon,-7), addDays(mon,-1)], month:[mStart,mEnd], lastmonth:[pmStart,pmEnd],
+          custom:[S.rpFrom||mStart, S.rpTo||t]}[S.rp];
+}
+function rpJobs(){
+  const [from,to] = rpRange();
+  return S.jobs.filter(j => j.status==="done" && j.date>=from && j.date<=to)
+               .sort((a,b)=> (a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+}
+function reportView(){
+  const [from,to] = rpRange(), t = todayStr();
+  const done = rpJobs();
+  const pending = S.jobs.filter(j => j.status!=="done" && j.date>=from && j.date<=to && j.date<t);
+  const total = done.reduce((s,j)=>s+(Number(j.price)||0),0), gst = total/11, noPrice = done.filter(j=>!j.price).length;
+  const chip = (k,l) => `<button class="btn ${S.rp===k?"pri":""}" data-a="rp" data-id="${k}">${l}</button>`;
+  const byCrew = S.crews.map(c => { const l = done.filter(j=>j.crewId===c.id); return {c, n:l.length, sum:l.reduce((s,j)=>s+(Number(j.price)||0),0)}; }).filter(x=>x.n);
+  const bySvc = SERVICES.map(sv => { const l = done.filter(j=>(j.serviceType||"other")===sv[0]); return {sv, n:l.length, sum:l.reduce((s,j)=>s+(Number(j.price)||0),0)}; }).filter(x=>x.n);
+  let rows = "", lastD = "";
+  done.forEach(j => {
+    if(j.date!==lastD){ rows += `<div class="small" style="margin:12px 4px 6px;font-weight:600">${zhDate(j.date)}</div>`; lastD = j.date; }
+    rows += `<div class="card" style="padding:10px 12px"><div class="row"><div class="grow"><div class="name">${esc(j.clientName)}</div>
+      <div class="sub">${esc(time12(j.time))} · ${esc(svc(j.serviceType)[1])} · ${esc(crewOf(j.crewId)?.name||"未分配")}</div></div>
+      <div class="name">${j.price?money(j.price):`<span class="tag red">未填價格</span>`}</div>
+      <button class="btn ghost" data-a="editJob" data-id="${j.id}">改</button></div></div>`;
+  });
+  return `<div class="btns" style="margin-top:0">${chip("week","本週")}${chip("lastweek","上週")}${chip("month","本月")}${chip("lastmonth","上月")}${chip("custom","自訂")}</div>
+    ${S.rp==="custom"?`<div class="two"><div><label>從</label><input type="date" value="${from}" data-change="rpFrom"></div><div><label>到</label><input type="date" value="${to}" data-change="rpTo"></div></div>`:""}
+    <div class="small" style="margin:10px 4px">${zhDate(from)} – ${zhDate(to)}</div>
+    <div class="card" style="background:var(--navy);color:#fff">
+      <div class="small" style="color:#b9c4d6">營收（含 GST）</div>
+      <div style="font-size:30px;font-weight:700">${money(total)}</div>
+      <div class="row" style="margin-top:6px;font-size:14px"><div class="grow">未稅 ${money(total-gst)}</div><div>GST ${money(gst)}</div></div>
+      <div style="font-size:14px;margin-top:4px">完成 ${done.length} 個工作</div></div>
+    ${noPrice?`<div class="note">有 ${noPrice} 個已完成工作沒填價格，營收會少算，按「改」補上。</div>`:""}
+    ${pending.length?`<div class="banner" style="margin-top:8px">⏳ 這段期間有 ${pending.length} 個過去的工作還沒按「完成」</div>`:""}
+    ${byCrew.length?`<h3>各小組</h3><div class="card">${byCrew.map(x=>`<div class="row" style="padding:4px 0"><i style="width:10px;height:10px;border-radius:5px;background:${crewColor(x.c.id)}"></i><div class="grow">${esc(x.c.name)}（${x.n}）</div><b>${money(x.sum)}</b></div>`).join("")}</div>`:""}
+    ${bySvc.length?`<h3>各服務類型</h3><div class="card">${bySvc.map(x=>`<div class="row" style="padding:4px 0"><div class="grow">${esc(x.sv[1])}（${x.n}）</div><b>${money(x.sum)}</b></div>`).join("")}</div>`:""}
+    <h3>完成清單</h3>${rows || `<div class="empty">這段期間沒有已完成的工作</div>`}
+    ${done.length?`<div style="height:10px"></div><button class="btn pri full" data-a="exportCsv">匯出 CSV（給會計 / Xero）</button>`:""}`;
+}
+function exportCsv(){
+  const done = rpJobs(), [from,to] = rpRange();
+  const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
+  const lines = [["Date","Time","Client","Address","Service","Crew","Total inc GST","GST","Ex GST"].map(q).join(",")];
+  done.forEach(j => { const p = Number(j.price)||0; lines.push([j.date, j.time, j.clientName, j.address, svc(j.serviceType)[2], crewOf(j.crewId)?.name||"", p.toFixed(2), (p/11).toFixed(2), (p-p/11).toFixed(2)].map(q).join(",")); });
+  const blob = new Blob(["﻿"+lines.join("\n")], {type:"text/csv"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `MSJ_completed_${from}_to_${to}.csv`;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* ---------------- 彈出表單 ---------------- */
+function openSheet(html){ $("#sheet").innerHTML = html; $("#sheet").classList.add("open"); $("#mask").style.display="block"; }
+function closeSheet(){ $("#sheet").classList.remove("open"); $("#mask").style.display="none"; }
+const fval = n => { const el = $("#f")?.elements[n]; return el ? (el.type==="checkbox" ? el.checked : el.value.trim()) : ""; };
+const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v)===String(cur)?"selected":""}>${esc(label)}</option>`;
+const sheetHead = (title) => `<div class="sheetH"><h2>${title}</h2><button class="btn ghost" data-a="closeSheet">關閉</button></div>`;
+
+function jobForm(j = {}){
+  const isNew = !j.id;
+  openSheet(`${sheetHead(isNew?"新增工作":"編輯工作")}
+  <form id="f" onsubmit="return false">
+    <label>客戶 *</label>
+    <select name="clientId" data-change="pickClient"><option value="">— 選擇客戶 —</option>${S.clients.map(c=>opt(c.id,c.name,j.clientId)).join("")}</select>
+    <div class="two"><div><label>日期 *</label><input name="date" type="date" value="${esc(j.date||S.date)}"></div>
+      <div><label>時間</label><input name="time" type="time" value="${esc(j.time||"09:00")}"></div></div>
+    <label>小組 *</label>
+    <select name="crewId"><option value="">— 選擇小組 —</option>${S.crews.map(c=>opt(c.id,`${c.name}（${c.leader||""}）`,j.crewId)).join("")}</select>
+    <div class="two"><div><label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],j.serviceType||"regular")).join("")}</select></div>
+      <div><label>價格 $（含 GST）</label><input name="price" type="number" inputmode="decimal" step="0.01" value="${esc(j.price||"")}"></div></div>
+    <label>地址</label><input name="address" value="${esc(j.address)}">
+    <label>電話</label><input name="phone" type="tel" value="${esc(j.phone)}">
+    <label>這次工作的注意事項（組員看得到）</label><textarea name="notes">${esc(j.notes)}</textarea>
+    <div style="height:14px"></div>
+    <button class="btn pri full" data-a="saveJob" data-id="${j.id||""}">儲存</button>
+    ${isNew?"":`<div style="height:8px"></div><button class="btn danger full" data-a="delJob" data-id="${j.id}">刪除這個工作</button>`}
+  </form>`);
+}
+
+function clientForm(c = {}){
+  const isNew = !c.id;
+  const fd = Number(c.freqDays)||14; const custom = !FREQS.some(f=>f[0]===fd);
+  openSheet(`${sheetHead(isNew?"新增客戶":"編輯客戶")}
+  <form id="f" onsubmit="return false">
+    <label>姓名 / 公司 *</label><input name="name" value="${esc(c.name)}">
+    <label>電話</label><input name="phone" type="tel" value="${esc(c.phone)}">
+    <label>地址</label><input name="address" value="${esc(c.address)}">
+    <div class="two"><div><label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],c.serviceType||"regular")).join("")}</select></div>
+      <div><label>預設價格 $（含 GST）</label><input name="price" type="number" inputmode="decimal" step="0.01" value="${esc(c.price||"")}"></div></div>
+    <label>類型</label><select name="recurring" data-change="toggleFreq">${opt("0","一次性",c.recurring?"1":"0")}${opt("1","定期",c.recurring?"1":"0")}</select>
+    <div id="freqBox" style="display:${c.recurring?"block":"none"}">
+      <div class="two"><div><label>頻率</label><select name="freq" data-change="toggleFreq">${FREQS.map(f=>opt(f[0],f[1],custom?"":fd)).join("")}${opt("custom","自訂天數",custom?"custom":"")}</select></div>
+      <div id="customBox" style="display:${custom?"block":"none"}"><label>每幾天</label><input name="customDays" type="number" min="1" value="${custom?fd:""}"></div></div>
+      <label>上次清潔日期（第一次建立時填，之後自動抓）</label><input name="lastServiceDate" type="date" value="${esc(c.lastServiceDate)}">
+    </div>
+    <label>鑰匙 / 進門方式</label><input name="accessInfo" value="${esc(c.accessInfo)}" placeholder="例如：密碼盒 1234、管理員拿 fob">
+    <label>注意事項（每次都會顯示給組員）</label><textarea name="notes" placeholder="例如：有寵物、過敏、特別要求">${esc(c.notes)}</textarea>
+    <div style="height:14px"></div>
+    <button class="btn pri full" data-a="saveClient" data-id="${c.id||""}">儲存</button>
+    ${isNew?"":`<div style="height:8px"></div><button class="btn danger full" data-a="delClient" data-id="${c.id}">刪除客戶</button>`}
+  </form>`);
+}
+
+function crewForm(c = {}){
+  const isNew = !c.id;
+  openSheet(`${sheetHead(isNew?"新增小組":"編輯小組")}
+  <form id="f" onsubmit="return false">
+    <label>小組名稱 *</label><input name="name" value="${esc(c.name)}" placeholder="例如 Crew Gamma">
+    <div class="two"><div><label>隊長</label><input name="leader" value="${esc(c.leader)}"></div>
+      <div><label>隊長電話</label><input name="leaderPhone" type="tel" value="${esc(c.leaderPhone)}"></div></div>
+    <label>組員（一行一位：姓名, 電話）</label>
+    <textarea name="members" placeholder="May, 0400 000 000">${esc((c.members||[]).map(m=>m.phone?`${m.name}, ${m.phone}`:m.name).join("\n"))}</textarea>
+    <label>排序（數字小的在前）</label><input name="order" type="number" value="${esc(c.order ?? S.crews.length)}">
+    <div style="height:14px"></div>
+    <button class="btn pri full" data-a="saveCrew" data-id="${c.id||""}">儲存</button>
+    ${isNew?"":`<div style="height:8px"></div><button class="btn danger full" data-a="delCrew" data-id="${c.id}">刪除小組</button>`}
+  </form>`);
+}
+
+function buildSms(j, date, time){
+  const tpl = S.settings.smsTemplate || DEFAULT_SMS;
+  const c = S.clients.find(x => x.id===j.clientId);
+  return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svc(j.serviceType)[2])
+            .replaceAll("{frequency}", c?.recurring ? freqEn(c.freqDays) : "")
+            .replaceAll("{date}", date?enDate(date):"").replaceAll("{time}", time12(time))
+            .replace(/ {2,}/g, " ").replace(/ ([,.!?])/g, "$1");
+}
+function smsForm(j){
+  openSheet(`${sheetHead("傳簡訊給客戶")}
+  <form id="f" onsubmit="return false">
+    <div class="sub">${esc(j.clientName)} · ${esc(j.phone)}</div>
+    <div class="two"><div><label>日期</label><input name="date" type="date" value="${esc(j.date)}" data-change="smsRefresh" data-id="${j.id}"></div>
+      <div><label>時間（可改）</label><input name="time" type="time" value="${esc(j.time)}" data-change="smsRefresh" data-id="${j.id}"></div></div>
+    <label>簡訊內容（可直接修改）</label><textarea name="msg" style="min-height:150px" data-input="smsMsg">${esc(buildSms(j, j.date, j.time))}</textarea>
+    <div style="height:14px"></div>
+    <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time))}" data-a="sendSms" data-id="${j.id}">開啟 iPhone 簡訊</a>
+    <div style="height:8px"></div>
+    <button class="btn full" data-a="copySms" data-id="${j.id}">複製內容（備用）</button>
+    <div class="small" style="margin-top:8px">會打開手機內建簡訊，內容已填好，按傳送即可（免費）。<br>如果沒跳出簡訊：按「複製內容」，自己打開簡訊貼上。</div>
+  </form>`);
+}
+
+/* ---------------- 動作 ---------------- */
+const run = async (fn, ok) => { try { await fn(); if(ok) toast(ok); } catch(e){ console.error(e); toast("失敗："+(e.code||e.message)); } };
+const confirmDo = msg => window.confirm(msg);
+
+const A = {
+  tab: id => { S.tab = id; render(); window.scrollTo(0,0); },
+  rp: id => { S.rp = id; render(); },
+  exportCsv,
+  pickDate: id => { S.date = id; render(); },
+  shiftDate: id => { S.date = addDays(S.date, Number(id)); render(); },
+  closeSheet,
+  login: async () => {
+    const f = $("#loginF"); const e = f.email.value.trim(), p = f.pw.value;
+    if(!DEMO && (!e || !p)) return toast("請輸入 Email 和密碼");
+    await run(() => api.login(e, p));
+  },
+  resetPw: async () => { const e = $("#loginF").email.value.trim(); if(!e) return toast("請先輸入 Email"); await run(() => api.resetPw(e), "已寄出重設密碼信"); },
+  logout: async () => { if(confirmDo("確定登出？")) await run(() => api.logout()); },
+  resetDemo: () => { if(confirmDo("重設所有示範資料？")) { api.reset(); toast("已重設"); } },
+
+  newJob: () => jobForm({date:S.date}),
+  editJob: id => jobForm(S.jobs.find(j=>j.id===id)),
+  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, date:S.date}); },
+  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, date:el.dataset.date, crewId:el.dataset.crew}); },
+  saveJob: async id => {
+    const clientId = fval("clientId"), date = fval("date"), crewId = fval("crewId");
+    if(!clientId) return toast("請選擇客戶"); if(!date) return toast("請選日期"); if(!crewId) return toast("請選小組");
+    const c = S.clients.find(x=>x.id===clientId);
+    const data = {clientId, clientName:c?.name||"", date, time:fval("time"), crewId, serviceType:fval("serviceType"),
+                  address:fval("address"), phone:fval("phone"), notes:fval("notes"), price:Number(fval("price"))||0};
+    await run(() => id ? api.update("jobs", id, data) : api.add("jobs", {...data, status:"scheduled"}), "已儲存");
+    S.date = date; if(S.tab!=="report") S.tab = "today"; closeSheet(); render();
+  },
+  delJob: async id => { if(confirmDo("確定刪除這個工作？")) { await run(() => api.remove("jobs", id), "已刪除"); closeSheet(); } },
+  toggleDone: async id => {
+    const j = S.jobs.find(x=>x.id===id); const done = j.status!=="done";
+    await run(async () => {
+      await api.update("jobs", id, {status: done?"done":"scheduled", doneAt: done?new Date().toISOString():""});
+      const c = S.clients.find(x=>x.id===j.clientId);
+      if(done && c && (!c.lastServiceDate || c.lastServiceDate < j.date)) await api.update("clients", c.id, {lastServiceDate: j.date});
+    }, done?"已標記完成":"已取消完成");
+  },
+  sms: id => smsForm(S.jobs.find(j=>j.id===id)),
+  sendSms: id => {
+    // 由 <a href="sms:..."> 直接跳轉（使用者點擊，iPhone 最穩）；這裡只記錄已發送
+    api.update("jobs", id, {smsSentAt: new Date().toISOString()}).catch(()=>{});
+    setTimeout(closeSheet, 800);
+  },
+  copySms: async id => {
+    const j = S.jobs.find(x=>x.id===id); const msg = fval("msg");
+    try { await navigator.clipboard.writeText(msg); }
+    catch(e){ const t = $("#f").elements.msg; t.focus(); t.select(); document.execCommand("copy"); }
+    toast(`已複製，請打開簡訊傳給 ${j.phone}`);
+    api.update("jobs", id, {smsSentAt: new Date().toISOString()}).catch(()=>{});
+  },
+
+  newClient: () => clientForm({recurring:false}),
+  editClient: id => clientForm(S.clients.find(c=>c.id===id)),
+  saveClient: async id => {
+    const name = fval("name"); if(!name) return toast("請輸入姓名");
+    const recurring = fval("recurring")==="1";
+    let freqDays = 0;
+    if(recurring){ const fr = fval("freq"); freqDays = fr==="custom" ? Number(fval("customDays")) : Number(fr); if(!freqDays) return toast("請輸入頻率天數"); }
+    const data = {name, phone:fval("phone"), address:fval("address"), serviceType:fval("serviceType"), recurring, freqDays,
+                  lastServiceDate: recurring ? fval("lastServiceDate") : "", accessInfo:fval("accessInfo"), notes:fval("notes"), price:Number(fval("price"))||0};
+    await run(() => id ? api.update("clients", id, data) : api.add("clients", data), "已儲存");
+    closeSheet();
+  },
+  delClient: async id => {
+    const n = S.jobs.filter(j=>j.clientId===id && j.date>=todayStr()).length;
+    if(confirmDo(n ? `這位客戶還有 ${n} 個未來工作，工作會保留。確定刪除客戶？` : "確定刪除客戶？")) { await run(() => api.remove("clients", id), "已刪除"); closeSheet(); }
+  },
+
+  newCrew: () => crewForm({}),
+  editCrew: id => crewForm(S.crews.find(c=>c.id===id)),
+  saveCrew: async id => {
+    const name = fval("name"); if(!name) return toast("請輸入小組名稱");
+    const members = fval("members").split("\n").map(l=>l.trim()).filter(Boolean).map(l => { const [n,...p] = l.split(/[,，]/); return {name:n.trim(), phone:p.join(",").trim()}; });
+    const data = {name, leader:fval("leader"), leaderPhone:fval("leaderPhone"), members, order:Number(fval("order"))||0};
+    await run(() => id ? api.update("crews", id, data) : api.add("crews", data), "已儲存");
+    closeSheet();
+  },
+  delCrew: async id => {
+    const n = S.jobs.filter(j=>j.crewId===id && j.date>=todayStr()).length;
+    if(n) return toast(`這組還有 ${n} 個未來工作，請先改派`);
+    if(confirmDo("確定刪除小組？")) { await run(() => api.remove("crews", id), "已刪除"); closeSheet(); }
+  },
+  saveTpl: async () => { const v = $("#smsTpl").value.trim(); await run(() => api.set("settings","main",{smsTemplate:v}), "範本已儲存"); },
+  resetTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS}), "已恢復預設"); }
+};
+
+const CHANGE = {
+  rpFrom: el => { S.rpFrom = el.value; render(); },
+  rpTo: el => { S.rpTo = el.value; render(); },
+  pickClient: () => {
+    const c = S.clients.find(x=>x.id===fval("clientId")); if(!c) return;
+    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular"; if(c.price) f.price.value = c.price;
+  },
+  toggleFreq: () => {
+    $("#freqBox").style.display = fval("recurring")==="1" ? "block" : "none";
+    $("#customBox").style.display = fval("freq")==="custom" ? "block" : "none";
+  },
+  smsRefresh: (el) => { const j = S.jobs.find(x=>x.id===el.dataset.id); $("#f").elements.msg.value = buildSms(j, fval("date"), fval("time")); syncSmsLink(); }
+};
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-a]"); if(!el) return;
+  const fn = A[el.dataset.a]; if(!fn) return;
+  if(el.tagName==="BUTTON" || el.id==="mask") e.preventDefault();
+  fn(el.dataset.id, el, e);
+});
+document.addEventListener("change", e => { const k = e.target.dataset.change; if(k && CHANGE[k]) CHANGE[k](e.target); });
+function syncSmsLink(){ const a = $("#smsLink"); if(!a) return; const j = S.jobs.find(x=>x.id===a.dataset.id); a.href = smsHref(j.phone, fval("msg")); }
+document.addEventListener("input", e => {
+  if(e.target.dataset.input==="smsMsg") return syncSmsLink();
+  if(e.target.dataset.input==="q"){
+    S.q = e.target.value; const pos = e.target.selectionStart; render();
+    const i = $('[data-input="q"]'); i.focus(); i.setSelectionRange(pos,pos);
+  }
+});
+document.addEventListener("keydown", e => { if(e.key==="Enter" && e.target.closest("#loginF")) { e.preventDefault(); A.login(); } });
+// 每天換日時自動刷新提醒
+setInterval(() => { if(S.user && !$("#sheet").classList.contains("open")) render(); }, 10*60*1000);
+
+/* ---------------- 啟動 ---------------- */
+(async () => {
+  render();
+  try { DEMO ? initDemo() : await initFirebase(); }
+  catch(e){ $("#app").innerHTML = `<div class="login"><p>Firebase 載入失敗，請檢查網路或設定。<br>${esc(e.message)}</p></div>`; return; }
+  api.onAuth(async user => {
+    S.user = user; S.role = null;
+    if(user){ try { S.role = await api.getRole(user.uid); } catch(e){ S.role = null; } if(S.role==="admin") subscribe(); }
+    else { unsubs.forEach(u=>u()); unsubs = []; }
+    S.loading = false; render();
+  });
+})();
+</script>
+</body>
+</html>
