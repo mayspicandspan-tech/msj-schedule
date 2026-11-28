@@ -107,8 +107,9 @@ const FREQS = [[7,"每週"],[14,"每兩週"],[21,"每三週"],[28,"每四週"]];
 const CREW_COLORS = ["#13a89e","#3b6fd8","#e08a1e","#9b51e0","#d64545","#2d9cdb","#6fb03b","#b5651d","#e0559b","#4f5d75"];
 const DEFAULT_SMS_CANCEL_CLIENT = "Hi {name}, this is MSJ Spotless Solution. As requested, we have cancelled your {service} on {date} at {time}. If you'd like to rebook, just reply to this message or call 0410 676 909. Thank you!";
 const DEFAULT_SMS_CANCEL_US = "Hi {name}, this is MSJ Spotless Solution. Unfortunately we need to cancel your {service} on {date} at {time}. We're very sorry for the inconvenience. Please reply or call 0410 676 909 and we'll find a new time that suits you. Thank you!";
-const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
-const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US})[k];
+const DEFAULT_SMS_RESCHEDULE = "Hi {name}, this is MSJ Spotless Solution. Your {service} has been rescheduled from {olddate} to {date} at {time}. Please reply YES to confirm, or call 0410 676 909 if this doesn't suit. Thank you!";
+const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
+const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US})[k];
 const isCancelled = j => j.status==="cancelled";
 const DEFAULT_SMS = "Hi {name}, this is MSJ Spotless Solution. Just confirming your {frequency} {service} on {date} at {time}. Please reply YES to confirm, or call us on 0410 676 909 if anything changes. Thank you!";
 
@@ -337,6 +338,7 @@ function jobCard(j){
     <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
       <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}${j.price?" · "+money(j.price):""}</div></div>
       ${done?`<span class="tag ok">已完成</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
+    ${j.rescheduledFrom?`<div class="small" style="margin-top:4px">🔁 由 ${esc(zhDate(j.rescheduledFrom.slice(0,10)))} 改期過來</div>`:""}
     ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
     ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
     ${notes.length?`<div class="note">⚠️ 注意事項：${notes.map(esc).join("<br>")}</div>`:""}
@@ -345,6 +347,8 @@ function jobCard(j){
       ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">致電</a>`:""}
       ${j.phone?`<button class="btn teal" data-a="sms" data-id="${j.id}">簡訊${j.smsSentAt?" ✓":""}</button>`:""}
       <button class="btn" data-a="toggleDone" data-id="${j.id}">${done?"取消完成":"完成 ✔"}</button>
+      ${done?"":`<button class="btn" style="color:#1d4ed8;border-color:#c7d7f5" data-a="rescheduleJob" data-id="${j.id}">改期</button>
+      <button class="btn" style="color:#b45309;border-color:#f3d19c" data-a="cancelJob" data-id="${j.id}">取消</button>`}
       <button class="btn ghost" data-a="editJob" data-id="${j.id}">編輯</button>
     </div></div>`;
 }
@@ -393,9 +397,10 @@ function settingsView(){
       <div class="sub">隊長：${esc(c.leader||"-")} ${c.leaderPhone?"· "+esc(c.leaderPhone):""}</div>
       <div class="sub">組員：${(c.members||[]).map(m=>esc(m.name)).join("、")||"-"}</div></div>
       <button class="btn ghost" data-a="editCrew" data-id="${c.id}">編輯</button></div></div>`).join("") || `<div class="empty">尚無小組</div>`}
-    <h3>簡訊範本（英文，共三個）</h3>
-    <div class="card"><div class="small">可用代碼：{name} {service} {frequency} {date} {time}<br>{frequency} 會自動變成 weekly / fortnightly…，一次性客戶會留空</div>
+    <h3>簡訊範本（英文）</h3>
+    <div class="card"><div class="small">可用代碼：{name} {service} {frequency} {date} {time} {olddate}（改期用）<br>{frequency} 會自動變成 weekly / fortnightly…，一次性客戶會留空</div>
       <label>確認預約</label><textarea id="smsTpl" style="min-height:110px">${esc(tplOf("confirm"))}</textarea>
+      <label>改期</label><textarea id="smsTplRS" style="min-height:110px">${esc(tplOf("reschedule"))}</textarea>
       <label>取消（客戶取消）</label><textarea id="smsTplCC" style="min-height:110px">${esc(tplOf("cancel_client"))}</textarea>
       <label>取消（我們取消）</label><textarea id="smsTplCU" style="min-height:110px">${esc(tplOf("cancel_us"))}</textarea>
       <div class="btns"><button class="btn pri" data-a="saveTpl">儲存範本</button><button class="btn ghost" data-a="resetTpl">恢復預設</button></div></div>
@@ -407,7 +412,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.0</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.2</div>`;
 }
 
 
@@ -607,6 +612,17 @@ function crewForm(c = {}){
   </form>`);
 }
 
+function rescheduleForm(j){
+  openSheet(`${sheetHead("改期")}
+  <form id="f" onsubmit="return false">
+    <div class="sub">${esc(j.clientName)} · 原本 ${zhDate(j.date)} ${esc(time12(j.time))}</div>
+    <div class="two"><div><label>新日期 *</label><input name="newDate" type="date" value="${esc(j.date)}"></div>
+      <div><label>新時間</label><input name="newTime" type="time" value="${esc(j.time)}"></div></div>
+    <div style="height:14px"></div>
+    ${j.phone?`<button class="btn teal full" data-a="doReschedule" data-id="${j.id}" data-sms="1">改期並傳簡訊給客戶</button><div style="height:8px"></div>`:""}
+    <button class="btn full" data-a="doReschedule" data-id="${j.id}" data-sms="0">只改期，不傳簡訊</button>
+  </form>`);
+}
 function cancelForm(j){
   openSheet(`${sheetHead("取消工作")}
   <form id="f" onsubmit="return false">
@@ -625,6 +641,7 @@ function buildSms(j, date, time, kind="confirm"){
   const c = S.clients.find(x => x.id===j.clientId);
   return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svc(j.serviceType)[2])
             .replaceAll("{frequency}", c?.recurring ? freqEn(c.freqDays) : "")
+            .replaceAll("{olddate}", j.oldDate ? enDate(j.oldDate) + (j.oldTime && j.oldTime!==time ? " " + time12(j.oldTime) : "") : "your original date")
             .replaceAll("{date}", date?enDate(date):"").replaceAll("{time}", time12(time))
             .replace(/ {2,}/g, " ").replace(/ ([,.!?])/g, "$1");
 }
@@ -674,8 +691,13 @@ const A = {
     const c = S.clients.find(x=>x.id===clientId);
     const data = {clientId, clientName:c?.name||"", date, time:fval("time"), crewId, serviceType:fval("serviceType"),
                   address:fval("address"), phone:fval("phone"), notes:fval("notes"), price:Number(fval("price"))||0};
-    await run(() => id ? api.update("jobs", id, data) : api.add("jobs", {...data, status:"scheduled"}), "已儲存");
+    const old = id ? S.jobs.find(j=>j.id===id) : null;
+    const moved = old && (old.date!==data.date || (old.time||"")!==(data.time||"")) && !isCancelled(old) && old.status!=="done";
+    if(moved) Object.assign(data, {rescheduledFrom: old.date + (old.time?" "+old.time:""), rescheduledAt: new Date().toISOString()});
+    await run(() => id ? api.update("jobs", id, data) : api.add("jobs", {...data, status:"scheduled"}), moved ? "已改期" : "已儲存");
     S.date = date; if(S.tab!=="report") S.tab = "today"; closeSheet(); render();
+    if(moved && data.phone && confirmDo(`已改到 ${zhDate(data.date)} ${time12(data.time)}。\n要傳改期簡訊通知客戶嗎？`))
+      smsForm({...old, ...data, id, oldDate: old.date, oldTime: old.time}, "reschedule");
   },
   delJob: async id => { if(confirmDo("確定刪除這個工作？")) { await run(() => api.remove("jobs", id), "已刪除"); closeSheet(); } },
   toggleDone: async id => {
@@ -688,6 +710,16 @@ const A = {
   },
   sms: id => { const j = S.jobs.find(x=>x.id===id); smsForm(j, isCancelled(j) ? (j.cancelBy==="us"?"cancel_us":"cancel_client") : "confirm"); },
   cancelJob: id => cancelForm(S.jobs.find(j=>j.id===id)),
+  rescheduleJob: id => rescheduleForm(S.jobs.find(j=>j.id===id)),
+  doReschedule: async (id, el) => {
+    const old = S.jobs.find(j=>j.id===id), date = fval("newDate"), time = fval("newTime");
+    if(!date) return toast("請選新日期");
+    if(date===old.date && time===(old.time||"")) return toast("日期和時間都沒變");
+    const data = {date, time, rescheduledFrom: old.date + (old.time?" "+old.time:""), rescheduledAt: new Date().toISOString()};
+    await run(() => api.update("jobs", id, data), "已改期");
+    S.date = date; render();
+    if(el.dataset.sms==="1" && old.phone) smsForm({...old, ...data, oldDate: old.date, oldTime: old.time}, "reschedule"); else closeSheet();
+  },
   confirmCancel: async id => {
     const j = S.jobs.find(x=>x.id===id); const by = fval("cancelBy"), sendSms = $("#f").elements.sendSms?.checked;
     if(!by) return toast("請選擇是誰取消");
@@ -755,8 +787,8 @@ const A = {
     if(n) return toast(`這組還有 ${n} 個未來工作，請先改派`);
     if(confirmDo("確定刪除小組？")) { await run(() => api.remove("crews", id), "已刪除"); closeSheet(); }
   },
-  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim()}), "範本已儲存"); },
-  resetTpl: async () => { if(confirmDo("三個範本都恢復預設？")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US}), "已恢復預設"); }
+  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim()}), "範本已儲存"); },
+  resetTpl: async () => { if(confirmDo("全部範本都恢復預設？")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US}), "已恢復預設"); }
 };
 
 const CHANGE = {
