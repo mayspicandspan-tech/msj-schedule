@@ -208,7 +208,15 @@ async function initFirebase(){
     update: (coll, id, data) => fs.updateDoc(fs.doc(db,coll,id), {...data, updatedAt: fs.serverTimestamp(), updatedBy: auth.currentUser?.email||""}),
     set: (coll, id, data) => fs.setDoc(fs.doc(db,coll,id), data, {merge:true}),
     remove: (coll, id) => fs.deleteDoc(fs.doc(db,coll,id)),
-    getAll: async coll => (await fs.getDocs(fs.collection(db,coll))).docs.map(d => ({id:d.id, ...d.data()}))
+    getAll: async coll => (await fs.getDocs(fs.collection(db,coll))).docs.map(d => ({id:d.id, ...d.data()})),
+    // 發票號碼用交易取得，兩個人同時開發票也不會重號
+    claimInvoiceNo: (no, auto) => fs.runTransaction(db, async tx => {
+      const ref = fs.doc(db,"settings","main"); const snap = await tx.get(ref);
+      const next = Number(snap.exists() ? snap.data().nextInvoiceNo : 0) || 124;
+      const use = auto ? next : no;
+      if(use >= next) tx.set(ref, {nextInvoiceNo: use + 1}, {merge:true});
+      return use;
+    })
   };
 }
 
@@ -249,6 +257,8 @@ function initDemo(){
     set: async (coll, id, data) => { load(); (mem[coll] ||= {})[id] = {...(mem[coll][id]||{}), ...data}; save(); emit(coll); },
     remove: async (coll, id) => { load(); delete mem[coll][id]; save(); emit(coll); },
     getAll: async coll => list(coll),
+    claimInvoiceNo: async (no, auto) => { load(); const st = ((mem.settings ||= {}).main ||= {});
+      const next = Number(st.nextInvoiceNo)||124; const use = auto ? next : no; if(use >= next) st.nextInvoiceNo = use + 1; save(); emit("settings"); return use; },
     reset: () => { mem = seed(); save(); ["crews","clients","jobs","settings"].forEach(emit); }
   };
 }
@@ -466,7 +476,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.7</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.8</div>`;
 }
 
 
@@ -703,7 +713,7 @@ function invoiceForm(j){
   const no = inv.no || (Number(S.settings.nextInvoiceNo)||124);
   const noBank = !S.settings.bankBsb || !S.settings.bankAcc;
   openSheet(`${sheetHead(inv.no ? `修改發票 #${esc(inv.no)}` : "🧾 開發票")}
-  <form id="f" onsubmit="return false">
+  <form id="f" onsubmit="return false" data-defno="${esc(no)}" data-isnew="${inv.no?0:1}">
     ${noBank?`<div class="note" style="margin-top:4px">還沒填銀行 BSB 和帳號，發票上的付款資料會是空的。請先到「設定 → 發票設定」填一次。</div>`:""}
     <div class="two"><div><label>發票號碼</label><input name="no" type="number" inputmode="numeric" value="${esc(no)}"></div>
       <div><label>開立日期</label><input name="date" type="date" value="${esc(inv.date||todayStr())}"></div></div>
@@ -804,7 +814,7 @@ function smsForm(j, kind="confirm"){
 }
 
 /* ---------------- 動作 ---------------- */
-const run = async (fn, ok) => { try { await fn(); if(ok) toast(ok); } catch(e){ console.error(e); toast("失敗："+(e.code||e.message)); } };
+const run = async (fn, ok) => { try { await fn(); if(ok) toast(ok); return true; } catch(e){ console.error(e); toast("失敗："+(e.code||e.message)); return false; } };
 const confirmDo = msg => window.confirm(msg);
 
 const A = {
@@ -842,9 +852,12 @@ const A = {
     if(moved && data.phone && confirmDo(`已改到 ${zhDate(data.date)} ${time12(data.time)}。\n要傳改期簡訊通知客戶嗎？`))
       smsForm({...old, ...data, id, oldDate: old.date, oldTime: old.time}, "reschedule");
   },
-  delJob: async id => { if(confirmDo("確定刪除這個工作？")) { await run(() => api.remove("jobs", id), "已刪除"); closeSheet(); } },
+  delJob: async id => { const j = S.jobs.find(x=>x.id===id);
+    const msg = j?.invoice ? `⚠️ 這個工作已開過發票 #${j.invoice.no}，稅務上要保留紀錄。\n建議改用「取消」，不要刪除。\n\n確定還要刪除？` : "確定刪除這個工作？";
+    if(confirmDo(msg)) { await run(() => api.remove("jobs", id), "已刪除"); closeSheet(); } },
   toggleDone: async id => {
     const j = S.jobs.find(x=>x.id===id); const done = j.status!=="done";
+    if(!done && j.invoice && !confirmDo(`這個工作已開過發票 #${j.invoice.no}，確定改回「未完成」？`)) return;
     await run(async () => {
       await api.update("jobs", id, {status: done?"done":"scheduled", doneAt: done?new Date().toISOString():""});
       const c = S.clients.find(x=>x.id===j.clientId);
@@ -864,19 +877,20 @@ const A = {
   makeInvoice: async id => {
     const j = S.jobs.find(x=>x.id===id);
     const total = Number(fval("total")); if(!total) return toast("請輸入金額");
-    const no = Number(fval("no")); if(!no) return toast("請輸入發票號碼");
+    let no = Number(fval("no")); if(!no || no < 1) return toast("請輸入發票號碼");
+    const auto = $("#f").dataset.isnew==="1" && String(no)===$("#f").dataset.defno;
     const inv = {no, date: fval("date")||todayStr(), to: fval("to"), addr: fval("addr"), desc: fval("desc")||"Cleaning",
                  total, showDate: $("#f").elements.showDate.checked, serviceDate: j.date};
-    const dup = S.jobs.find(x => x.id!==id && Number(x.invoice?.no)===no);
-    if(dup && !confirmDo(`發票號碼 ${no} 已經用在 ${dup.clientName}，確定還要用？`)) return;
-    let ok = true;
-    await run(async () => {
+    if(!auto){ const dup = S.jobs.find(x => x.id!==id && Number(x.invoice?.no)===no);
+      if(dup && !confirmDo(`發票號碼 ${no} 已經用在 ${dup.clientName}，確定還要用？`)) return; }
+    const ok = await run(async () => {
+      inv.no = await api.claimInvoiceNo(no, auto);
       await api.update("jobs", id, {invoice: inv, price: total});
-      const next = Number(S.settings.nextInvoiceNo)||124;
-      if(no >= next) await api.set("settings","main",{nextInvoiceNo: no+1});
       const c = S.clients.find(x=>x.id===j.clientId);
       if(c && inv.to && inv.to!==c.name && inv.to!==c.billingName) await api.update("clients", c.id, {billingName: inv.to});
-    }).catch(()=>{ ok=false; });
+    });
+    if(!ok) return;
+    if(inv.no!==no) toast(`號碼 ${no} 剛被用掉，改用 #${inv.no}`);
     closeSheet(); showInvoice(inv, id);
   },
   saveInvSettings: async () => {
@@ -895,6 +909,7 @@ const A = {
   confirmCancel: async id => {
     const j = S.jobs.find(x=>x.id===id); const by = fval("cancelBy"), sendSms = $("#f").elements.sendSms?.checked;
     if(!by) return toast("請選擇是誰取消");
+    if(j.invoice && !confirmDo(`這個工作已開過發票 #${j.invoice.no}。取消後記得通知客戶這張發票作廢。\n確定取消？`)) return;
     const upd = {status:"cancelled", cancelBy:by, cancelReason:fval("cancelReason"), cancelledAt:new Date().toISOString()};
     await run(() => api.update("jobs", id, upd), "已取消");
     if(sendSms && j.phone) smsForm({...j, ...upd}, by==="us" ? "cancel_us" : "cancel_client"); else closeSheet();
