@@ -77,7 +77,7 @@ h3{margin:18px 4px 8px;font-size:15px}
 <script type="module">
 /* =====================================================================
    1) 把 Firebase 專案設定貼在這裡（Firebase Console → 專案設定 → 你的應用程式）
-      apiKey empty = demo mode (sample data on this device only)
+      apiKey 留空 = 示範模式（資料只存在這支手機，用來試用）
    ===================================================================== */
 const FIREBASE_CONFIG = {
   apiKey: "",
@@ -99,11 +99,20 @@ const SERVICES = [
   ["commercial","Commercial","commercial clean"],
   ["strata","Strata","strata clean"],
   ["ndis","Aged care / NDIS","aged care / NDIS clean"],
+  ["carpet","Carpet clean","carpet clean"],
   ["other","Other","clean"]
 ];
 const SOURCES = ["","Referral","Google","Facebook / IG","Real estate agency","Airtasker / Hipages","Returning","Other"];
 const FREQS = [[7,"Weekly"],[14,"Fortnightly"],[21,"Every 3 weeks"],[28,"Every 4 weeks"]];
 const CREW_COLORS = ["#13a89e","#3b6fd8","#e08a1e","#9b51e0","#d64545","#2d9cdb","#6fb03b","#b5651d","#e0559b","#4f5d75"];
+const DEFAULT_SMS_CANCEL_CLIENT = "Hi {name}, this is MSJ Spotless Solution. As requested, we have cancelled your {service} on {date} at {time}. If you'd like to rebook, just reply to this message or call 0410 676 909. Thank you!";
+const DEFAULT_SMS_CANCEL_US = "Hi {name}, this is MSJ Spotless Solution. Unfortunately we need to cancel your {service} on {date} at {time}. We're very sorry for the inconvenience. Please reply or call 0410 676 909 and we'll find a new time that suits you. Thank you!";
+const DEFAULT_SMS_RESCHEDULE = "Hi {name}, this is MSJ Spotless Solution. Your {service} has been rescheduled from {olddate} to {date} at {time}. Please reply YES to confirm, or call 0410 676 909 if this doesn't suit. Thank you!";
+const DEFAULT_SMS_LATE = "Hi {name}, this is MSJ Spotless Solution. Sorry, we're running about {delay} minutes late due to traffic. We now expect to arrive around {eta}. Thank you for your patience!";
+const DEFAULT_SMS_LATE_SOFT = "Hi {name}, this is MSJ Spotless Solution. Just a quick heads-up that due to traffic we may be running a little late for your {service} today. We'll be there as soon as we can. Thank you for your patience!";
+const SMS_KINDS = {confirm:["Send SMS to client","smsTemplate"], late:["Running-late SMS","smsLate"], late_soft:["Running-late SMS","smsLateSoft"], reschedule:["Reschedule SMS","smsReschedule"], cancel_client:["Cancellation SMS (client cancelled)","smsCancelClient"], cancel_us:["Cancellation SMS (we cancelled)","smsCancelUs"]};
+const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US})[k];
+const isCancelled = j => j.status==="cancelled";
 const DEFAULT_SMS = "Hi {name}, this is MSJ Spotless Solution. Just confirming your {frequency} {service} on {date} at {time}. Please reply YES to confirm, or call us on 0410 676 909 if anything changes. Thank you!";
 
 /* ---------------- 小工具 ---------------- */
@@ -143,7 +152,13 @@ async function initFirebase(){
   api = {
     onAuth: cb => fa.onAuthStateChanged(auth, cb),
     login: (e,p) => fa.signInWithEmailAndPassword(auth, e, p),
-    logout: () => fa.signOut(auth),
+    logout: async () => {
+      // 登出時清除這台裝置上的離線資料副本，避免在別人的手機／電腦留下客戶資料
+      await fa.signOut(auth);
+      try { await fs.terminate(db); await fs.clearIndexedDbPersistence(db); } catch(e){ console.warn(e); }
+      try { localStorage.clear(); sessionStorage.clear(); } catch(e){}
+      location.reload();
+    },
     resetPw: e => fa.sendPasswordResetEmail(auth, e),
     getRole: async u => { const s = await fs.getDoc(fs.doc(db,"users",u)); return s.exists() ? s.data().role : null; },
     watch: (coll, cb, since) => {
@@ -217,7 +232,7 @@ function subscribe(){
 function dueList(){
   const t = todayStr(), horizon = addDays(t, REMIND_DAYS_AHEAD);
   return S.clients.filter(c => c.recurring && c.freqDays > 0).map(c => {
-    const js = S.jobs.filter(j => j.clientId === c.id);
+    const js = S.jobs.filter(j => j.clientId === c.id && !isCancelled(j));
     if(js.some(j => j.date >= t)) return null;          // 已經排了未來的工作
     let last = c.lastServiceDate || "";
     js.forEach(j => { if(j.date > last) last = j.date; });
@@ -279,7 +294,7 @@ function todayView(due){
   const dt = parse(d); const mon = addDays(d, -((dt.getDay()+6)%7));
   let week = "";
   for(let i=0;i<7;i++){
-    const x = addDays(mon,i), n = S.jobs.filter(j=>j.date===x).length, p = parse(x);
+    const x = addDays(mon,i), n = S.jobs.filter(j=>j.date===x && !isCancelled(j)).length, p = parse(x);
     week += `<button class="${x===d?"on":""}" data-a="pickDate" data-id="${x}">${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][p.getDay()]}<b>${p.getDate()}</b><em>${n?"●".repeat(Math.min(n,3)):""}</em></button>`;
   }
   const jobs = S.jobs.filter(j => j.date===d).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
@@ -297,7 +312,7 @@ function todayView(due){
   const unassigned = jobs.filter(j => !crewOf(j.crewId));
   if(!S.crews.length) html += `<div class="empty">No crews yet – add one in Settings.</div>`;
   groups.forEach(({c,list}) => {
-    html += `<div class="crewH"><i style="background:${crewColor(c.id)}"></i>${esc(c.name)} <span>Leader ${esc(c.leader||"-")} · ${list.length} job(s)</span></div>`;
+    html += `<div class="crewH"><i style="background:${crewColor(c.id)}"></i>${esc(c.name)} <span>Leader ${esc(c.leader||"-")} · ${list.filter(j=>!isCancelled(j)).length} job(s)</span></div>`;
     html += list.length ? list.map(jobCard).join("") : `<div class="empty">No jobs this day</div>`;
   });
   if(unassigned.length){
@@ -308,12 +323,24 @@ function todayView(due){
 
 function jobCard(j){
   const c = S.clients.find(x => x.id===j.clientId) || {};
+  if(isCancelled(j)) return `<div class="card job done" style="opacity:.75">
+    <div class="row"><div class="time" style="text-decoration:line-through">${esc(time12(j.time))||"--"}</div>
+      <div class="grow"><div class="name" style="text-decoration:line-through">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}</div></div>
+      <span class="tag red">Cancelled (${j.cancelBy==="us"?"by us":"by client"})</span></div>
+    ${j.cancelReason?`<div class="access">Reason: ${esc(j.cancelReason)}</div>`:""}
+    <div class="btns">
+      ${j.phone?`<button class="btn teal" data-a="sms" data-id="${j.id}">Cancel SMS${j.smsSentAt&&j.smsSentAt>j.cancelledAt?" ✓":""}</button>`:""}
+      ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">Call</a>`:""}
+      <button class="btn" data-a="restoreJob" data-id="${j.id}">Restore</button>
+      <button class="btn ghost" data-a="editJob" data-id="${j.id}">Edit</button>
+    </div></div>`;
   const notes = [c.notes, j.notes].filter(Boolean);
   const done = j.status==="done";
   return `<div class="card job ${done?"done":""}">
     <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
       <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}${j.price?" · "+money(j.price):""}</div></div>
       ${done?`<span class="tag ok">Done</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">One-off</span>`}</div>
+    ${j.rescheduledFrom?`<div class="small" style="margin-top:4px">🔁 Moved from ${esc(zhDate(j.rescheduledFrom.slice(0,10)))}</div>`:""}
     ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
     ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
     ${notes.length?`<div class="note">⚠️ Notes: ${notes.map(esc).join("<br>")}</div>`:""}
@@ -322,6 +349,9 @@ function jobCard(j){
       ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">Call</a>`:""}
       ${j.phone?`<button class="btn teal" data-a="sms" data-id="${j.id}">SMS${j.smsSentAt?" ✓":""}</button>`:""}
       <button class="btn" data-a="toggleDone" data-id="${j.id}">${done?"Undo":"Done ✔"}</button>
+      ${done||!j.phone?"":`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}" data-a="sendSms" data-id="${j.id}">🚗 Late</a><button class="btn ghost" data-a="lateJob" data-id="${j.id}" title="Add ETA">⏱</button>`}
+      ${done?"":`<button class="btn" style="color:#1d4ed8;border-color:#c7d7f5" data-a="rescheduleJob" data-id="${j.id}">Reschedule</button>
+      <button class="btn" style="color:#b45309;border-color:#f3d19c" data-a="cancelJob" data-id="${j.id}">Cancel</button>`}
       <button class="btn ghost" data-a="editJob" data-id="${j.id}">Edit</button>
     </div></div>`;
 }
@@ -371,8 +401,13 @@ function settingsView(){
       <div class="sub">Members: ${(c.members||[]).map(m=>esc(m.name)).join(", ")||"-"}</div></div>
       <button class="btn ghost" data-a="editCrew" data-id="${c.id}">Edit</button></div></div>`).join("") || `<div class="empty">No crews yet</div>`}
     <h3>SMS template</h3>
-    <div class="card"><div class="small">Placeholders: {name} {service} {frequency} {date} {time}<br>{frequency} becomes weekly / fortnightly…, blank for one-off clients</div>
-      <textarea id="smsTpl" style="margin-top:8px;min-height:120px">${esc(S.settings.smsTemplate||DEFAULT_SMS)}</textarea>
+    <div class="card"><div class="small">Placeholders: {name} {service} {frequency} {date} {time} {olddate} (reschedule)<br>{frequency} becomes weekly / fortnightly…, blank for one-off clients</div>
+      <label>Booking confirmation</label><textarea id="smsTpl" style="min-height:110px">${esc(tplOf("confirm"))}</textarea>
+      <label>Running late (no ETA)</label><textarea id="smsTplLS" style="min-height:110px">${esc(tplOf("late_soft"))}</textarea>
+      <label>Running late (with ETA: {delay} min, {eta})</label><textarea id="smsTplLT" style="min-height:110px">${esc(tplOf("late"))}</textarea>
+      <label>Reschedule</label><textarea id="smsTplRS" style="min-height:110px">${esc(tplOf("reschedule"))}</textarea>
+      <label>Cancellation (client cancelled)</label><textarea id="smsTplCC" style="min-height:110px">${esc(tplOf("cancel_client"))}</textarea>
+      <label>Cancellation (we cancelled)</label><textarea id="smsTplCU" style="min-height:110px">${esc(tplOf("cancel_us"))}</textarea>
       <div class="btns"><button class="btn pri" data-a="saveTpl">Save template</button><button class="btn ghost" data-a="resetTpl">Reset</button></div></div>
     <h3>Backup</h3>
     <div class="card"><div class="sub">Export all clients, jobs and crews to a file. Recommended monthly.</div>
@@ -382,7 +417,7 @@ function settingsView(){
     <div class="card"><div class="sub">Logged in as: ${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">Log out</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">Reset demo data</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Demo · v1.7</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Demo · v2.5</div>`;
 }
 
 
@@ -437,6 +472,8 @@ function kpiView(from, to){
       ${tile("First service", firstNow, "Clients cleaned for the first time")}
       ${tile("Revenue growth", delta(rev, revPrev), `prev ${money(revPrev)}`)}
       ${tile("Avg job value", priced? money(rev/priced) : "—", `${recurring} recurring clients`)}
+      ${(() => { const cx = S.jobs.filter(j => isCancelled(j) && j.date>=from && j.date<=to); const a = cx.filter(j=>j.cancelBy!=="us").length;
+        return tile("Cancellations", cx.length, `by client ${a} · by us ${cx.length-a}`); })()}
     </div>
     ${nNew.length ? `<div class="card" style="margin-top:10px"><div class="name" style="margin-bottom:4px">New clients this period (${nNew.length})</div>
       ${nNew.sort((a,b)=>tsYmd(b.createdAt).localeCompare(tsYmd(a.createdAt))).map(c => `<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><div class="grow"><div>${esc(c.name)}</div><div class="small">${zhDate(tsYmd(c.createdAt))} · ${esc(svc(c.serviceType)[1])}${c.source?" · "+esc(c.source):""}</div></div>${c.recurring?`<span class="tag teal">Recurring</span>`:`<span class="tag">One-off</span>`}</div>`).join("")}</div>` : ""}
@@ -446,7 +483,7 @@ function kpiView(from, to){
 function reportView(){
   const [from,to] = rpRange(), t = todayStr();
   const done = rpJobs();
-  const pending = S.jobs.filter(j => j.status!=="done" && j.date>=from && j.date<=to && j.date<t);
+  const pending = S.jobs.filter(j => j.status!=="done" && !isCancelled(j) && j.date>=from && j.date<=to && j.date<t);
   const total = done.reduce((s,j)=>s+(Number(j.price)||0),0), gst = total/11, noPrice = done.filter(j=>!j.price).length;
   const chip = (k,l) => `<button class="btn ${S.rp===k?"pri":""}" data-a="rp" data-id="${k}">${l}</button>`;
   const byCrew = S.crews.map(c => { const l = done.filter(j=>j.crewId===c.id); return {c, n:l.length, sum:l.reduce((s,j)=>s+(Number(j.price)||0),0)}; }).filter(x=>x.n);
@@ -534,7 +571,8 @@ function jobForm(j = {}){
     <label>Notes for this job (visible to crew)</label><textarea name="notes">${esc(j.notes)}</textarea>
     <div style="height:14px"></div>
     <button class="btn pri full" data-a="saveJob" data-id="${j.id||""}">Save</button>
-    ${isNew?"":`<div style="height:8px"></div><button class="btn danger full" data-a="delJob" data-id="${j.id}">Delete this job</button>`}
+    ${isNew||isCancelled(j)?"":`<div style="height:8px"></div><button class="btn full" style="color:#b45309;border-color:#f3d19c" data-a="cancelJob" data-id="${j.id}">Cancel this job (keeps record, can SMS)</button>`}
+    ${isNew?"":`<div style="height:8px"></div><button class="btn danger full" data-a="delJob" data-id="${j.id}">Delete this job (no record)</button>`}
   </form>`);
 }
 
@@ -579,23 +617,73 @@ function crewForm(c = {}){
   </form>`);
 }
 
-function buildSms(j, date, time){
-  const tpl = S.settings.smsTemplate || DEFAULT_SMS;
+function lateMsg(j){
+  const soft = fval("style")!=="eta";
+  $("#etaBox").style.display = soft ? "none" : "flex";
+  if(soft) return buildSms(j, j.date, j.time, "late_soft");
+  const delay = Number(fval("delay"))||15;
+  const base = fval("base")==="now" || !j.time ? new Date() : (() => { const d = parse(j.date); const [h,m] = j.time.split(":").map(Number); d.setHours(h,m,0,0); return d; })();
+  const e = new Date(base.getTime() + delay*60000);
+  return buildSms(j, j.date, j.time, "late", {delay, eta: time12(`${pad(e.getHours())}:${pad(e.getMinutes())}`)});
+}
+function lateForm(j){
+  openSheet(`${sheetHead("🚗 Let client know you're running late")}
+  <form id="f" onsubmit="return false">
+    <div class="sub">${esc(j.clientName)} · ${esc(j.phone)} · booked ${esc(time12(j.time))}</div>
+    <label>Style</label><select name="style" data-change="lateRefresh" data-id="${j.id}">${opt("soft","Just say we may be late","eta")}${opt("eta","Include ETA","eta")}</select>
+    <div class="two" id="etaBox"><div><label>About how late</label><select name="delay" data-change="lateRefresh" data-id="${j.id}">${[10,15,20,30,45,60].map(n=>opt(n,`${n} min`,15)).join("")}</select></div>
+      <div><label>Count from</label><select name="base" data-change="lateRefresh" data-id="${j.id}">${opt("job","Booked time","job")}${opt("now","Now","job")}</select></div></div>
+    <label>Message (editable)</label><textarea name="msg" style="min-height:150px" data-input="smsMsg"></textarea>
+    <div style="height:14px"></div>
+    <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="#" data-a="sendSms" data-id="${j.id}">Open iPhone Messages</a>
+    <div style="height:8px"></div>
+    <button class="btn full" data-a="copySms" data-id="${j.id}">Copy text (backup)</button>
+  </form>`);
+  $("#f").elements.msg.value = lateMsg(j); syncSmsLink();
+}
+function rescheduleForm(j){
+  openSheet(`${sheetHead("Reschedule")}
+  <form id="f" onsubmit="return false">
+    <div class="sub">${esc(j.clientName)} · was ${zhDate(j.date)} ${esc(time12(j.time))}</div>
+    <div class="two"><div><label>New date *</label><input name="newDate" type="date" value="${esc(j.date)}"></div>
+      <div><label>New time</label><input name="newTime" type="time" value="${esc(j.time)}"></div></div>
+    <div style="height:14px"></div>
+    ${j.phone?`<button class="btn teal full" data-a="doReschedule" data-id="${j.id}" data-sms="1">Reschedule & SMS client</button><div style="height:8px"></div>`:""}
+    <button class="btn full" data-a="doReschedule" data-id="${j.id}" data-sms="0">Reschedule only (no SMS)</button>
+  </form>`);
+}
+function cancelForm(j){
+  openSheet(`${sheetHead("Cancel job")}
+  <form id="f" onsubmit="return false">
+    <div class="sub">${esc(j.clientName)} · ${zhDate(j.date)} ${esc(time12(j.time))}</div>
+    <label>Who cancelled? *</label>
+    <select name="cancelBy"><option value="">— Select —</option><option value="client">Client cancelled</option><option value="us">We cancelled</option></select>
+    <label>Reason (optional, internal only)</label><input name="cancelReason" placeholder="e.g. client travelling, short-staffed, weather">
+    ${j.phone?`<label style="display:flex;align-items:center;gap:8px;color:var(--txt);font-size:15px"><input type="checkbox" name="sendSms" checked style="width:auto"> Send SMS to client after cancelling</label>`:""}
+    <div style="height:14px"></div>
+    <button class="btn full" style="background:#b45309;color:#fff;border-color:#b45309" data-a="confirmCancel" data-id="${j.id}">Confirm cancel</button>
+    <div class="small" style="margin-top:8px">Cancelled jobs stay on record (greyed out) and can be restored. They don't count as revenue and won't block recurring reminders.</div>
+  </form>`);
+}
+function buildSms(j, date, time, kind="confirm", extra={}){
+  const tpl = tplOf(kind);
   const c = S.clients.find(x => x.id===j.clientId);
   return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svc(j.serviceType)[2])
             .replaceAll("{frequency}", c?.recurring ? freqEn(c.freqDays) : "")
+            .replaceAll("{olddate}", j.oldDate ? enDate(j.oldDate) + (j.oldTime && j.oldTime!==time ? " " + time12(j.oldTime) : "") : "your original date")
+            .replaceAll("{delay}", extra.delay||"").replaceAll("{eta}", extra.eta||"")
             .replaceAll("{date}", date?enDate(date):"").replaceAll("{time}", time12(time))
             .replace(/ {2,}/g, " ").replace(/ ([,.!?])/g, "$1");
 }
-function smsForm(j){
-  openSheet(`${sheetHead("Send SMS to client")}
+function smsForm(j, kind="confirm"){
+  openSheet(`${sheetHead(SMS_KINDS[kind][0])}
   <form id="f" onsubmit="return false">
     <div class="sub">${esc(j.clientName)} · ${esc(j.phone)}</div>
-    <div class="two"><div><label>Date</label><input name="date" type="date" value="${esc(j.date)}" data-change="smsRefresh" data-id="${j.id}"></div>
-      <div><label>Time (editable)</label><input name="time" type="time" value="${esc(j.time)}" data-change="smsRefresh" data-id="${j.id}"></div></div>
-    <label>Message (editable)</label><textarea name="msg" style="min-height:150px" data-input="smsMsg">${esc(buildSms(j, j.date, j.time))}</textarea>
+    <div class="two"><div><label>Date</label><input name="date" type="date" value="${esc(j.date)}" data-change="smsRefresh" data-id="${j.id}" data-kind="${kind}"></div>
+      <div><label>Time (editable)</label><input name="time" type="time" value="${esc(j.time)}" data-change="smsRefresh" data-id="${j.id}" data-kind="${kind}"></div></div>
+    <label>Message (editable)</label><textarea name="msg" style="min-height:150px" data-input="smsMsg">${esc(buildSms(j, j.date, j.time, kind))}</textarea>
     <div style="height:14px"></div>
-    <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time))}" data-a="sendSms" data-id="${j.id}">Open iPhone Messages</a>
+    <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, kind))}" data-a="sendSms" data-id="${j.id}">Open iPhone Messages</a>
     <div style="height:8px"></div>
     <button class="btn full" data-a="copySms" data-id="${j.id}">Copy text (backup)</button>
     <div class="small" style="margin-top:8px">Opens the phone's Messages app with the text pre-filled – just tap send (free).<br>If Messages doesn't open, tap "Copy text" and paste it manually.</div>
@@ -633,8 +721,13 @@ const A = {
     const c = S.clients.find(x=>x.id===clientId);
     const data = {clientId, clientName:c?.name||"", date, time:fval("time"), crewId, serviceType:fval("serviceType"),
                   address:fval("address"), phone:fval("phone"), notes:fval("notes"), price:Number(fval("price"))||0};
-    await run(() => id ? api.update("jobs", id, data) : api.add("jobs", {...data, status:"scheduled"}), "Saved");
+    const old = id ? S.jobs.find(j=>j.id===id) : null;
+    const moved = old && (old.date!==data.date || (old.time||"")!==(data.time||"")) && !isCancelled(old) && old.status!=="done";
+    if(moved) Object.assign(data, {rescheduledFrom: old.date + (old.time?" "+old.time:""), rescheduledAt: new Date().toISOString()});
+    await run(() => id ? api.update("jobs", id, data) : api.add("jobs", {...data, status:"scheduled"}), moved ? "Rescheduled" : "Saved");
     S.date = date; if(S.tab!=="report") S.tab = "today"; closeSheet(); render();
+    if(moved && data.phone && confirmDo(`Moved to ${zhDate(data.date)} ${time12(data.time)}.\nSend a reschedule SMS to the client?`))
+      smsForm({...old, ...data, id, oldDate: old.date, oldTime: old.time}, "reschedule");
   },
   delJob: async id => { if(confirmDo("Delete this job?")) { await run(() => api.remove("jobs", id), "Deleted"); closeSheet(); } },
   toggleDone: async id => {
@@ -645,7 +738,27 @@ const A = {
       if(done && c && (!c.lastServiceDate || c.lastServiceDate < j.date)) await api.update("clients", c.id, {lastServiceDate: j.date});
     }, done?"Marked as done":"Marked as not done");
   },
-  sms: id => smsForm(S.jobs.find(j=>j.id===id)),
+  sms: id => { const j = S.jobs.find(x=>x.id===id); smsForm(j, isCancelled(j) ? (j.cancelBy==="us"?"cancel_us":"cancel_client") : "confirm"); },
+  cancelJob: id => cancelForm(S.jobs.find(j=>j.id===id)),
+  rescheduleJob: id => rescheduleForm(S.jobs.find(j=>j.id===id)),
+  lateJob: id => lateForm(S.jobs.find(j=>j.id===id)),
+  doReschedule: async (id, el) => {
+    const old = S.jobs.find(j=>j.id===id), date = fval("newDate"), time = fval("newTime");
+    if(!date) return toast("Select a new date");
+    if(date===old.date && time===(old.time||"")) return toast("Date and time unchanged");
+    const data = {date, time, rescheduledFrom: old.date + (old.time?" "+old.time:""), rescheduledAt: new Date().toISOString()};
+    await run(() => api.update("jobs", id, data), "Rescheduled");
+    S.date = date; render();
+    if(el.dataset.sms==="1" && old.phone) smsForm({...old, ...data, oldDate: old.date, oldTime: old.time}, "reschedule"); else closeSheet();
+  },
+  confirmCancel: async id => {
+    const j = S.jobs.find(x=>x.id===id); const by = fval("cancelBy"), sendSms = $("#f").elements.sendSms?.checked;
+    if(!by) return toast("Select who cancelled");
+    const upd = {status:"cancelled", cancelBy:by, cancelReason:fval("cancelReason"), cancelledAt:new Date().toISOString()};
+    await run(() => api.update("jobs", id, upd), "Cancelled");
+    if(sendSms && j.phone) smsForm({...j, ...upd}, by==="us" ? "cancel_us" : "cancel_client"); else closeSheet();
+  },
+  restoreJob: async id => { if(confirmDo("Restore this job?")) await run(() => api.update("jobs", id, {status:"scheduled", cancelBy:"", cancelReason:"", cancelledAt:""}), "Restored"); },
   sendSms: id => {
     // 由 <a href="sms:..."> 直接跳轉（使用者點擊，iPhone 最穩）；這裡只記錄已發送
     api.update("jobs", id, {smsSentAt: new Date().toISOString()}).catch(()=>{});
@@ -705,11 +818,12 @@ const A = {
     if(n) return toast(`This crew has ${n} upcoming job(s) – reassign them first`);
     if(confirmDo("Delete crew?")) { await run(() => api.remove("crews", id), "Deleted"); closeSheet(); }
   },
-  saveTpl: async () => { const v = $("#smsTpl").value.trim(); await run(() => api.set("settings","main",{smsTemplate:v}), "Template saved"); },
-  resetTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS}), "Template reset"); }
+  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim()}), "Template saved"); },
+  resetTpl: async () => { if(confirmDo("Reset all templates to default?")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US}), "Template reset"); }
 };
 
 const CHANGE = {
+  lateRefresh: el => { const j = S.jobs.find(x=>x.id===el.dataset.id); $("#f").elements.msg.value = lateMsg(j); syncSmsLink(); },
   rpFrom: el => { S.rpFrom = el.value; render(); },
   rpTo: el => { S.rpTo = el.value; render(); },
   pickClient: () => {
@@ -720,7 +834,7 @@ const CHANGE = {
     $("#freqBox").style.display = fval("recurring")==="1" ? "block" : "none";
     $("#customBox").style.display = fval("freq")==="custom" ? "block" : "none";
   },
-  smsRefresh: (el) => { const j = S.jobs.find(x=>x.id===el.dataset.id); $("#f").elements.msg.value = buildSms(j, fval("date"), fval("time")); syncSmsLink(); }
+  smsRefresh: (el) => { const j = S.jobs.find(x=>x.id===el.dataset.id); $("#f").elements.msg.value = buildSms(j, fval("date"), fval("time"), el.dataset.kind||"confirm"); syncSmsLink(); }
 };
 
 document.addEventListener("click", e => {
