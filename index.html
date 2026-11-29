@@ -146,8 +146,9 @@ const DEFAULT_SMS_CANCEL_US = "Hi {name}, this is MSJ Spotless Solution. Unfortu
 const DEFAULT_SMS_RESCHEDULE = "Hi {name}, this is MSJ Spotless Solution. Your {service} has been rescheduled from {olddate} to {date} at {time}. Please reply YES to confirm, or call 0410 676 909 if this doesn't suit. Thank you!";
 const DEFAULT_SMS_LATE = "Hi {name}, this is MSJ Spotless Solution. Sorry, we're running about {delay} minutes late due to traffic. We now expect to arrive around {eta}. Thank you for your patience!";
 const DEFAULT_SMS_LATE_SOFT = "Hi {name}, this is MSJ Spotless Solution. Just a quick heads-up that due to traffic we may be running a little late for your {service} today. We'll be there as soon as we can. Thank you for your patience!";
-const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], late:["傳遲到簡訊","smsLate"], late_soft:["傳遲到簡訊","smsLateSoft"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
-const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US})[k];
+const DEFAULT_SMS_INVOICE = "Hi {name}, thank you for choosing MSJ Spotless Solution! Here is your tax invoice #{invno} for your {service} on {date}. Total: {total} (inc. GST). Payment details: {bizname}, BSB {bsb}, Account {acc}. Please use #{invno} as the payment reference. Thank you!";
+const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], invoice:["📱 簡訊傳發票","smsInvoice"], late:["傳遲到簡訊","smsLate"], late_soft:["傳遲到簡訊","smsLateSoft"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
+const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US})[k];
 const isCancelled = j => j.status==="cancelled";
 const DEFAULT_SMS = "Hi {name}, this is MSJ Spotless Solution. Just confirming your {frequency} {service} on {date} at {time}. Please reply YES to confirm, or call us on 0410 676 909 if anything changes. Thank you!";
 
@@ -452,6 +453,7 @@ function settingsView(){
     <h3>簡訊範本（英文）</h3>
     <div class="card"><div class="small">可用代碼：{name} {service} {frequency} {date} {time} {olddate}（改期用）<br>{frequency} 會自動變成 weekly / fortnightly…，一次性客戶會留空</div>
       <label>確認預約</label><textarea id="smsTpl" style="min-height:110px">${esc(tplOf("confirm"))}</textarea>
+      <label>發票（{invno} 發票號、{total} 金額、{bsb} {acc} 銀行）</label><textarea id="smsTplIV" style="min-height:110px">${esc(tplOf("invoice"))}</textarea>
       <label>遲到（只說可能會遲到）</label><textarea id="smsTplLS" style="min-height:110px">${esc(tplOf("late_soft"))}</textarea>
       <label>遲到（附預計時間：{delay} 分鐘、{eta} 抵達）</label><textarea id="smsTplLT" style="min-height:110px">${esc(tplOf("late"))}</textarea>
       <label>改期</label><textarea id="smsTplRS" style="min-height:110px">${esc(tplOf("reschedule"))}</textarea>
@@ -476,7 +478,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.8</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.9</div>`;
 }
 
 
@@ -758,9 +760,9 @@ function showInvoice(inv, jobId){
   if(!v){ v = document.createElement("div"); v.id = "invView"; document.body.appendChild(v); }
   v.dataset.job = jobId;
   v.innerHTML = `<div class="invBar"><button class="btn" data-a="closeInvoice">關閉</button><button class="btn" data-a="editInvoice">修改</button>
-    <span class="grow"></span><button class="btn pri" data-a="printInvoice">存 PDF / 分享</button></div>
+    <span class="grow"></span>${S.jobs.find(x=>x.id===jobId)?.phone?`<button class="btn teal" data-a="smsInvoice">📱 簡訊</button>`:""}<button class="btn pri" data-a="printInvoice">存 PDF</button></div>
     <div class="invPaper">${invoiceHtml(inv)}</div>
-    <div class="small invHint">按「存 PDF / 分享」→ 右上角分享 ⬆️ →「儲存到檔案」存 PDF，或選「郵件」直接寄給客戶。</div>`;
+    <div class="small invHint">📱 簡訊：傳發票號碼、金額、付款資料（文字）。<br>存 PDF：右上角分享 ⬆️ →「訊息」可把 PDF 傳給客戶，「郵件」可附件寄出，「儲存到檔案」存檔。</div>`;
   v.style.display = "block"; v.scrollTop = 0; document.body.classList.add("printing-inv");
 }
 function closeInvoice(){ const v = $("#invView"); if(v) v.style.display = "none"; document.body.classList.remove("printing-inv"); }
@@ -794,6 +796,8 @@ function buildSms(j, date, time, kind="confirm", extra={}){
   return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svc(j.serviceType)[2])
             .replaceAll("{frequency}", c?.recurring ? freqEn(c.freqDays) : "")
             .replaceAll("{olddate}", j.oldDate ? enDate(j.oldDate) + (j.oldTime && j.oldTime!==time ? " " + time12(j.oldTime) : "") : "your original date")
+            .replaceAll("{invno}", j.invoice?.no ?? "").replaceAll("{total}", j.invoice ? money(j.invoice.total) : "")
+            .replaceAll("{bsb}", S.settings.bankBsb||"").replaceAll("{acc}", S.settings.bankAcc||"").replaceAll("{bizname}", S.settings.bizName||BIZ.name)
             .replaceAll("{delay}", extra.delay||"").replaceAll("{eta}", extra.eta||"")
             .replaceAll("{date}", date?enDate(date):"").replaceAll("{time}", time12(time))
             .replace(/ {2,}/g, " ").replace(/ ([,.!?])/g, "$1");
@@ -871,6 +875,7 @@ const A = {
   invoiceJob: id => { const j = S.jobs.find(x=>x.id===id); j.invoice ? showInvoice(j.invoice, id) : invoiceForm(j); },
   editInvoice: () => { const id = $("#invView").dataset.job; closeInvoice(); invoiceForm(S.jobs.find(x=>x.id===id)); },
   closeInvoice: () => closeInvoice(),
+  smsInvoice: () => { const id = $("#invView").dataset.job; closeInvoice(); smsForm(S.jobs.find(x=>x.id===id), "invoice"); },
   printInvoice: () => { const t = document.title, inv = S.jobs.find(x=>x.id===$("#invView").dataset.job)?.invoice;
     document.title = inv ? `MSJ_TaxInvoice_${inv.no}_${(inv.to||"").replace(/[^A-Za-z0-9]+/g,"_").slice(0,24)}` : "MSJ_TaxInvoice";
     window.print(); setTimeout(()=>document.title = t, 1500); },
@@ -974,8 +979,8 @@ const A = {
     if(n) return toast(`這組還有 ${n} 個未來工作，請先改派`);
     if(confirmDo("確定刪除小組？")) { await run(() => api.remove("crews", id), "已刪除"); closeSheet(); }
   },
-  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim()}), "範本已儲存"); },
-  resetTpl: async () => { if(confirmDo("全部範本都恢復預設？")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US}), "已恢復預設"); }
+  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsInvoice:$("#smsTplIV").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim()}), "範本已儲存"); },
+  resetTpl: async () => { if(confirmDo("全部範本都恢復預設？")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsInvoice:DEFAULT_SMS_INVOICE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US}), "已恢復預設"); }
 };
 
 const CHANGE = {
