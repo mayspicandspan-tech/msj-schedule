@@ -478,7 +478,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.9</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v3.1</div>`;
 }
 
 
@@ -755,14 +755,104 @@ function invoiceHtml(inv){
       <tr><td class="lab">Email:</td><td>${esc(st.invEmail||BIZ.email)}</td></tr></table>
   </div>`;
 }
+
+/* ---------------- 發票 PDF（直接產生 PDF 檔，可分享給客戶） ---------------- */
+function buildInvoicePdf(inv){
+  const W = 595.28, H = 841.89, M = 48, CW = W - 2*M;
+  const ops = [];
+  const cx = document.createElement("canvas").getContext("2d");
+  const clean = t => String(t ?? "").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/[^\x20-\x7E\xA0-\xFF]/g,"?");
+  const tw = (t, size, bold) => { cx.font = `${bold?"bold ":""}${size}px Helvetica, Arial, sans-serif`; return cx.measureText(clean(t)).width; };
+  const ps = t => "(" + clean(t).replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)") + ")";
+  const f = n => n.toFixed(2);
+  const NAVY = [0.141,0.204,0.302], BLUE = [0.231,0.435,0.847], GREY = [0.6,0.6,0.6], LIGHT = [0.96,0.96,0.96], WHITE = [1,1,1], BLACK = [0,0,0];
+  const text = (x, y, t, size, o = {}) => { const bold = !!o.bold, col = o.color || BLACK; let xx = x; const w = tw(t, size, bold);
+    if(o.align === "right") xx = x - w; if(o.align === "center") xx = x - w/2;
+    ops.push(`BT /${bold?"F2":"F1"} ${size} Tf ${col.join(" ")} rg ${f(xx)} ${f(H-y)} Td ${ps(t)} Tj ET`); };
+  const rect = (x, y, w, h, fill, stroke) => { let o = "q "; if(fill) o += `${fill.join(" ")} rg `; if(stroke) o += `${stroke.join(" ")} RG 0.75 w `;
+    o += `${f(x)} ${f(H-y-h)} ${f(w)} ${f(h)} re ${fill&&stroke?"B":fill?"f":"S"} Q`; ops.push(o); };
+  const hline = (y, col, lw) => ops.push(`q ${col.join(" ")} RG ${lw} w ${f(M)} ${f(H-y)} m ${f(W-M)} ${f(H-y)} l S Q`);
+  const wrap = (t, size, bold, maxW) => { const words = clean(t).split(" "); const lines = []; let cur = "";
+    for(const w of words){ const tryS = cur ? cur + " " + w : w; if(tw(tryS, size, bold) <= maxW || !cur) cur = tryS; else { lines.push(cur); cur = w; } }
+    if(cur) lines.push(cur); return lines.length ? lines : [""]; };
+
+  const st = S.settings, total = Number(inv.total)||0, gst = Math.round(total/11*100)/100, ex = Math.round((total-gst)*100)/100;
+  // 標題
+  text(W/2, 72, "TAX INVOICE / STATEMENT", 22, {bold:true, align:"center"});
+  text(W/2, 84, "Original", 8, {color:[0.35,0.35,0.35], align:"center"});
+  hline(90, BLACK, 1.5);
+  // 發票號碼 / 日期
+  text(M, 114, "Invoice No:", 10, {bold:true}); text(M + tw("Invoice No: ", 10, true), 114, String(inv.no), 10);
+  const dv = dmy(inv.date); text(W-M, 114, dv, 10, {align:"right"}); text(W-M - tw(dv,10) - 4, 114, "Date:", 10, {bold:true, align:"right"});
+  // TO / FROM / ABN
+  const VX = M + 92;
+  text(M, 142, "TO", 8.5, {color:GREY}); text(VX, 142, inv.to, 10);
+  if(inv.addr) text(VX, 156, inv.addr, 10);
+  text(M, 180, "FROM", 8.5, {color:GREY}); text(VX, 180, st.bizName||BIZ.name, 10, {bold:true});
+  text(M, 197, "ABN (Supplier)", 8.5, {color:GREY}); text(VX, 197, st.abn||BIZ.abn, 10);
+  hline(220, [0.87,0.87,0.87], 0.75);
+  // 表格
+  const cols = [0.17, 0.31, 0.18, 0.15, 0.19].map(p => p*CW); const xs = [M]; cols.forEach(c => xs.push(xs[xs.length-1] + c));
+  const TY = 248, HH = 26;
+  ["QTY","DESCRIPTION","PRICE","GST","TOTAL"].forEach((h,i) => { rect(xs[i], TY, cols[i], HH, NAVY, BLUE); text(xs[i]+6, TY+17, h, 8.5, {bold:true, color:WHITE}); });
+  const dl = wrap(inv.desc, 9.5, false, cols[1]-12); const showD = inv.showDate && inv.serviceDate;
+  const RH = Math.max(36, (Math.max(dl.length, showD?2:1))*12 + 18), RB = TY + HH + RH - 8;
+  cols.forEach((c,i) => rect(xs[i], TY+HH, c, RH, LIGHT, BLUE));
+  if(showD){ text(xs[0]+6, RB-12, "Service date", 9.5, {bold:true}); text(xs[0]+6, RB, dmy(inv.serviceDate), 9.5); }
+  dl.forEach((l,i) => text(xs[1]+6, RB - (dl.length-1-i)*12, l, 9.5));
+  text(xs[3]-6, RB, money(ex), 9.5, {align:"right"}); text(xs[4]-6, RB, money(gst), 9.5, {align:"right"}); text(xs[5]-6, RB, money(total), 9.5, {align:"right"});
+  // 合計
+  const SX = W - M - CW*0.64; let sy = TY + HH + RH + 26;
+  text(SX+8, sy, "Total (excl. GST)", 9.5, {bold:true}); text(W-M-8, sy, money(ex), 9.5, {align:"right"}); sy += 22;
+  text(SX+8, sy, "GST (1/11 of total)", 9.5, {bold:true}); text(W-M-8, sy, money(gst), 9.5, {align:"right"}); sy += 10;
+  rect(SX, sy, W-M-SX, 24, NAVY, null); text(SX+8, sy+16, "TOTAL INCLUSIVE OF GST", 9.5, {bold:true, color:WHITE}); text(W-M-8, sy+16, money(total), 9.5, {bold:true, color:WHITE, align:"right"});
+  // 付款資料
+  let py = sy + 24 + 44; hline(py, [0.87,0.87,0.87], 0.75); py += 30;
+  text(M, py, "Payment Details", 11, {bold:true}); py += 22;
+  [["Business Name:", st.bizName||BIZ.name], ["BSB:", st.bankBsb||""], ["Account Number:", st.bankAcc||""], ["Email:", st.invEmail||BIZ.email]]
+    .forEach(([k,v]) => { text(M, py, k, 8.5, {bold:true, color:[0.67,0.67,0.67]}); text(M+105, py, v, 9.5); py += 18; });
+
+  // 組成 PDF 檔
+  const content = ops.join("\n");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`,
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    `<< /Title ${ps("MSJ Tax Invoice " + inv.no)} /Producer (MSJ Schedule) >>`
+  ];
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o,i) => { offs.push(out.length); out += `${i+1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length+1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10,"0") + " 00000 n \n").join("");
+  out += `trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info ${objs.length} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const bytes = new Uint8Array(out.length); for(let i=0;i<out.length;i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+  return bytes;
+}
+async function shareInvoicePdf(j){
+  const inv = j.invoice;
+  if(/[^\x00-\xFF]/.test([inv.to, inv.addr, inv.desc].join(""))){ toast("發票有中文字，改用列印存 PDF"); return A.printInvoice(); }
+  const name = `MSJ_TaxInvoice_${inv.no}.pdf`;
+  const file = new File([buildInvoicePdf(inv)], name, {type:"application/pdf"});
+  const text = buildSms(j, j.date, j.time, "invoice");
+  const mark = () => api.update("jobs", j.id, {invoiceSentAt: new Date().toISOString()}).catch(()=>{});
+  try {
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], text}); mark(); return; }
+  } catch(e){ if(e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast("已下載 PDF");
+}
 function showInvoice(inv, jobId){
   let v = $("#invView");
   if(!v){ v = document.createElement("div"); v.id = "invView"; document.body.appendChild(v); }
   v.dataset.job = jobId;
   v.innerHTML = `<div class="invBar"><button class="btn" data-a="closeInvoice">關閉</button><button class="btn" data-a="editInvoice">修改</button>
-    <span class="grow"></span>${S.jobs.find(x=>x.id===jobId)?.phone?`<button class="btn teal" data-a="smsInvoice">📱 簡訊</button>`:""}<button class="btn pri" data-a="printInvoice">存 PDF</button></div>
+    <span class="grow"></span>${S.jobs.find(x=>x.id===jobId)?.phone?`<button class="btn" data-a="smsInvoice">📱 文字</button>`:""}<button class="btn pri" data-a="sharePdf">📤 傳 PDF</button></div>
     <div class="invPaper">${invoiceHtml(inv)}</div>
-    <div class="small invHint">📱 簡訊：傳發票號碼、金額、付款資料（文字）。<br>存 PDF：右上角分享 ⬆️ →「訊息」可把 PDF 傳給客戶，「郵件」可附件寄出，「儲存到檔案」存檔。</div>`;
+    <div class="small invHint">📤 傳 PDF：選「訊息」→ 輸入客戶電話，<b>PDF 和說明文字會一起傳出去</b>。也可以選「郵件」或「儲存到檔案」。<br>📱 文字：只傳發票號碼、金額、付款資料，不附 PDF（會自動帶入客戶電話）。<br><span style="text-decoration:underline" data-a="printInvoice">用列印方式存 PDF</span></div>`;
   v.style.display = "block"; v.scrollTop = 0; document.body.classList.add("printing-inv");
 }
 function closeInvoice(){ const v = $("#invView"); if(v) v.style.display = "none"; document.body.classList.remove("printing-inv"); }
@@ -875,6 +965,7 @@ const A = {
   invoiceJob: id => { const j = S.jobs.find(x=>x.id===id); j.invoice ? showInvoice(j.invoice, id) : invoiceForm(j); },
   editInvoice: () => { const id = $("#invView").dataset.job; closeInvoice(); invoiceForm(S.jobs.find(x=>x.id===id)); },
   closeInvoice: () => closeInvoice(),
+  sharePdf: () => shareInvoicePdf(S.jobs.find(x=>x.id===$("#invView").dataset.job)),
   smsInvoice: () => { const id = $("#invView").dataset.job; closeInvoice(); smsForm(S.jobs.find(x=>x.id===id), "invoice"); },
   printInvoice: () => { const t = document.title, inv = S.jobs.find(x=>x.id===$("#invView").dataset.job)?.invoice;
     document.title = inv ? `MSJ_TaxInvoice_${inv.no}_${(inv.to||"").replace(/[^A-Za-z0-9]+/g,"_").slice(0,24)}` : "MSJ_TaxInvoice";
@@ -943,7 +1034,8 @@ const A = {
     const data = {name, phone:fval("phone"), address:fval("address"), serviceType:fval("serviceType"), recurring, freqDays,
                   lastServiceDate: recurring ? fval("lastServiceDate") : "", accessInfo:fval("accessInfo"), notes:fval("notes"), price:Number(fval("price"))||0, source:fval("source")};
     const old = id ? S.clients.find(c=>c.id===id) : null;
-    await run(async () => {
+    let msg = "已儲存", changed = 0;
+    const ok = await run(async () => {
       if(!id) return api.add("clients", data);
       await api.update("clients", id, data);
       // 同步更新未來、未完成的工作（只改跟舊客戶資料一樣的欄位，個別改過的工作不動）
@@ -954,11 +1046,12 @@ const A = {
         if(j.clientName !== data.name) u.clientName = data.name;
         if((j.phone||"") === (old?.phone||"") && j.phone !== data.phone) u.phone = data.phone;
         if((j.address||"") === (old?.address||"") && j.address !== data.address) u.address = data.address;
-        if(Object.keys(u).length) await api.update("jobs", j.id, u);
+        if(Object.keys(u).length){ await api.update("jobs", j.id, u); changed++; }
       }
-      if(fut.length) toast(`已儲存，並更新 ${fut.length} 個未來工作`);
-    }, "已儲存");
-    closeSheet();
+      if(changed) msg = `已儲存，並更新 ${changed} 個未來工作`;
+    });
+    if(!ok) return;
+    toast(msg); closeSheet();
   },
   delClient: async id => {
     const n = S.jobs.filter(j=>j.clientId===id && j.date>=todayStr()).length;
