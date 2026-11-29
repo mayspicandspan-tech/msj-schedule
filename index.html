@@ -104,6 +104,12 @@ h3{margin:18px 4px 8px;font-size:15px}
 <div id="sheet"></div>
 <div id="toast"></div>
 
+<style id="antiClickjack">body{display:none!important}</style>
+<script>
+  // 防止被別的網站用 iframe 嵌入（點擊劫持）
+  if (self === top) { document.getElementById("antiClickjack").remove(); }
+  else { try { top.location = self.location; } catch(e) {} }
+</script>
 <script type="module">
 /* =====================================================================
    1) 把 Firebase 專案設定貼在這裡（Firebase Console → 專案設定 → 你的應用程式）
@@ -146,6 +152,8 @@ const isCancelled = j => j.status==="cancelled";
 const DEFAULT_SMS = "Hi {name}, this is MSJ Spotless Solution. Just confirming your {frequency} {service} on {date} at {time}. Please reply YES to confirm, or call us on 0410 676 909 if anything changes. Thank you!";
 
 /* ---------------- 小工具 ---------------- */
+// CSV：防止 Excel 公式注入（=、+、-、@ 開頭的內容加上 ' ）
+const csvCell = v => { let t = String(v ?? ""); if(/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g,'""')}"`; };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad = n => String(n).padStart(2,"0");
@@ -458,7 +466,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.6</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.7</div>`;
 }
 
 
@@ -557,7 +565,7 @@ function reportView(){
 }
 function exportCsv(){
   const done = rpJobs(), [from,to] = rpRange();
-  const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
+  const q = csvCell;
   const lines = [["Date","Time","Client","Address","Service","Crew","Total inc GST","GST","Ex GST"].map(q).join(",")];
   done.forEach(j => { const p = Number(j.price)||0; lines.push([j.date, j.time, j.clientName, j.address, svc(j.serviceType)[2], crewOf(j.crewId)?.name||"", p.toFixed(2), (p/11).toFixed(2), (p-p/11).toFixed(2)].map(q).join(",")); });
   saveFile(`MSJ_completed_${from}_to_${to}.csv`, "﻿"+lines.join("\n"), "text/csv");
@@ -583,7 +591,7 @@ async function backupAll(){
   } catch(e){ console.error(e); toast("備份失敗："+(e.code||e.message)); }
 }
 function backupClientsCsv(){
-  const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
+  const q = csvCell;
   const lines = [["Name","Phone","Address","Service","Type","Frequency (days)","Default price","Last service","Source","Access","Notes"].map(q).join(",")];
   S.clients.forEach(c => lines.push([c.name,c.phone,c.address,svc(c.serviceType)[2],c.recurring?"Recurring":"One-off",c.freqDays||"",c.price||"",c.lastServiceDate||"",c.source||"",c.accessInfo,c.notes].map(q).join(",")));
   saveFile(`MSJ_clients_${todayStr()}.csv`, "﻿"+lines.join("\n"), "text/csv");
