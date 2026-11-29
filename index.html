@@ -66,6 +66,36 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 .search{margin-bottom:10px}
 .small{font-size:13px;color:var(--sub)}
 h3{margin:18px 4px 8px;font-size:15px}
+#invView{position:fixed;inset:0;z-index:40;background:#e9edf3;overflow:auto;display:none;padding-bottom:40px}
+.invBar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:#fff;border-bottom:1px solid var(--line)}
+.invPaper{background:#fff;margin:12px;padding:28px 20px;box-shadow:0 1px 4px rgba(0,0,0,.12);color:#111;font-family:Arial,Helvetica,sans-serif}
+.inv{font-size:12px;line-height:1.4}
+.invTitle{text-align:center;font-size:24px;font-weight:700;letter-spacing:.2px}
+.invSub{text-align:center;font-size:10px;color:#555;margin-top:-2px}
+.invRule{border-top:2px solid #000;margin:4px 0 14px}
+.invRow{display:flex;justify-content:space-between;margin-bottom:14px}
+.invParty{border-collapse:collapse}.invParty td{padding:3px 0;vertical-align:top}
+.inv .lab{color:#9a9a9a;width:100px;font-size:11px}
+.invHr{border-top:1px solid #ddd;margin:16px 0 24px}
+.invTbl{width:100%;border-collapse:collapse}
+.invTbl th{background:#24344d;color:#fff;text-align:left;padding:9px 6px;font-size:11px;border:1px solid #3b6fd8}
+.invTbl td{border:1px solid #3b6fd8;padding:16px 6px 4px;background:#f5f5f5;vertical-align:bottom}
+.inv .r{text-align:right}
+.invSum{margin:18px 0 0 auto;width:64%;border-collapse:collapse}.invSum td{padding:6px 8px}
+.invSum .bar td{background:#24344d;color:#fff;font-weight:700}
+.invPayH{font-weight:700;font-size:13px;margin-bottom:8px}
+.invPay{border-collapse:collapse}.invPay td{padding:3px 0}.invPay .lab{color:#aaa;font-weight:700;width:125px}
+.invHint{margin:0 14px}
+@media print{
+  html,body{background:#fff!important}
+  body.printing-inv > *:not(#invView){display:none!important}
+  #invView{position:static;display:block!important;background:#fff;overflow:visible;padding:0}
+  .invBar,.invHint{display:none!important}
+  .invPaper{margin:0;box-shadow:none;padding:0}
+  .invTbl th,.invSum .bar td,.invTbl td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:16mm}
+}
+
 </style>
 </head>
 <body>
@@ -349,6 +379,7 @@ function jobCard(j){
       ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">致電</a>`:""}
       ${j.phone?`<button class="btn teal" data-a="sms" data-id="${j.id}">簡訊${j.smsSentAt?" ✓":""}</button>`:""}
       <button class="btn" data-a="toggleDone" data-id="${j.id}">${done?"取消完成":"完成 ✔"}</button>
+      ${done?`<button class="btn pri" data-a="invoiceJob" data-id="${j.id}">🧾 ${j.invoice?"發票 #"+esc(j.invoice.no):"開發票"}</button>`:""}
       ${done||!j.phone?"":`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}" data-a="sendSms" data-id="${j.id}">🚗 遲到</a><button class="btn ghost" data-a="lateJob" data-id="${j.id}" title="附上預計時間">⏱</button>`}
       ${done?"":`<button class="btn" style="color:#1d4ed8;border-color:#c7d7f5" data-a="rescheduleJob" data-id="${j.id}">改期</button>
       <button class="btn" style="color:#b45309;border-color:#f3d19c" data-a="cancelJob" data-id="${j.id}">取消</button>`}
@@ -409,6 +440,16 @@ function settingsView(){
       <label>取消（客戶取消）</label><textarea id="smsTplCC" style="min-height:110px">${esc(tplOf("cancel_client"))}</textarea>
       <label>取消（我們取消）</label><textarea id="smsTplCU" style="min-height:110px">${esc(tplOf("cancel_us"))}</textarea>
       <div class="btns"><button class="btn pri" data-a="saveTpl">儲存範本</button><button class="btn ghost" data-a="resetTpl">恢復預設</button></div></div>
+    <h3>發票設定</h3>
+    <div class="card">
+      <label style="margin-top:0">公司名稱</label><input id="invBiz" value="${esc(S.settings.bizName||BIZ.name)}">
+      <label>ABN</label><input id="invAbn" value="${esc(S.settings.abn||BIZ.abn)}">
+      <div class="two"><div><label>BSB</label><input id="invBsb" inputmode="numeric" value="${esc(S.settings.bankBsb||"")}" placeholder="000-000"></div>
+        <div><label>帳號 Account No.</label><input id="invAcc" inputmode="numeric" value="${esc(S.settings.bankAcc||"")}"></div></div>
+      <label>Email</label><input id="invEmail" value="${esc(S.settings.invEmail||BIZ.email)}">
+      <label>下一張發票號碼</label><input id="invNext" type="number" value="${esc(S.settings.nextInvoiceNo||124)}">
+      <div class="small" style="margin-top:8px">銀行資料只存在你的 Firebase（有權限保護），不會出現在 GitHub 公開的程式碼裡。</div>
+      <div class="btns"><button class="btn pri" data-a="saveInvSettings">儲存發票設定</button></div></div>
     <h3>備份</h3>
     <div class="card"><div class="sub">把全部客戶、排班、小組存成檔案，建議每月一次，存到「檔案」或 Google Drive。</div>
       <div class="sub" style="margin-top:4px">上次備份：${S.settings.lastBackupAt ? zhDate(S.settings.lastBackupAt.slice(0,10)) : "從未備份"}</div>
@@ -417,7 +458,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.5</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 1 · v2.6</div>`;
 }
 
 
@@ -494,7 +535,8 @@ function reportView(){
     rows += `<div class="card" style="padding:10px 12px"><div class="row"><div class="grow"><div class="name">${esc(j.clientName)}</div>
       <div class="sub">${esc(time12(j.time))} · ${esc(svc(j.serviceType)[1])} · ${esc(crewOf(j.crewId)?.name||"未分配")}</div></div>
       <div class="name">${j.price?money(j.price):`<span class="tag red">未填價格</span>`}</div>
-      <button class="btn ghost" data-a="editJob" data-id="${j.id}">改</button></div></div>`;
+      <button class="btn ghost" data-a="editJob" data-id="${j.id}">改</button>
+      <button class="btn ${j.invoice?"ghost":""}" data-a="invoiceJob" data-id="${j.id}">🧾${j.invoice?"#"+esc(j.invoice.no):""}</button></div></div>`;
   });
   return `<div class="btns" style="margin-top:0">${chip("week","本週")}${chip("lastweek","上週")}${chip("month","本月")}${chip("lastmonth","上月")}${chip("custom","自訂")}</div>
     ${S.rp==="custom"?`<div class="two"><div><label>從</label><input type="date" value="${from}" data-change="rpFrom"></div><div><label>到</label><input type="date" value="${to}" data-change="rpTo"></div></div>`:""}
@@ -641,6 +683,69 @@ function lateForm(j){
   </form>`);
   $("#f").elements.msg.value = lateMsg(j); syncSmsLink();
 }
+
+/* ---------------- 發票 ---------------- */
+const BIZ = {name:"MSJ Spotless Solution Pty Ltd", abn:"44 684 703 526", email:"service@msjspotlesssolution.com.au"};
+const INV_DESC = {regular:"Regular cleaning", deep:"Deep cleaning", eol:"End of lease cleaning", commercial:"Commercial cleaning",
+  strata:"Strata cleaning", ndis:"Aged care / NDIS cleaning", carpet:"Carpet cleaning", other:"Cleaning"};
+const dmy = s => { if(!s) return ""; const [y,m,d] = s.split("-"); return `${d}/${m}/${y}`; };
+function invoiceForm(j){
+  const c = S.clients.find(x=>x.id===j.clientId) || {};
+  const inv = j.invoice || {};
+  const no = inv.no || (Number(S.settings.nextInvoiceNo)||124);
+  const noBank = !S.settings.bankBsb || !S.settings.bankAcc;
+  openSheet(`${sheetHead(inv.no ? `修改發票 #${esc(inv.no)}` : "🧾 開發票")}
+  <form id="f" onsubmit="return false">
+    ${noBank?`<div class="note" style="margin-top:4px">還沒填銀行 BSB 和帳號，發票上的付款資料會是空的。請先到「設定 → 發票設定」填一次。</div>`:""}
+    <div class="two"><div><label>發票號碼</label><input name="no" type="number" inputmode="numeric" value="${esc(no)}"></div>
+      <div><label>開立日期</label><input name="date" type="date" value="${esc(inv.date||todayStr())}"></div></div>
+    <label>TO（抬頭，公司或客戶名）</label><input name="to" value="${esc(inv.to ?? (c.billingName || j.clientName || ""))}">
+    <label>地址</label><input name="addr" value="${esc(inv.addr ?? (j.address || ""))}">
+    <label>項目說明（英文，會印在發票上）</label><input name="desc" value="${esc(inv.desc ?? (INV_DESC[j.serviceType] || "Cleaning"))}">
+    <label>金額 $（含 GST）</label><input name="total" type="number" step="0.01" inputmode="decimal" value="${esc(inv.total ?? (j.price || ""))}">
+    <label style="display:flex;align-items:center;gap:8px;color:var(--txt);font-size:15px"><input type="checkbox" name="showDate" ${inv.showDate===false?"":"checked"} style="width:auto"> 在 QTY 欄顯示服務日期（${dmy(j.date)}）</label>
+    <div style="height:14px"></div>
+    <button class="btn pri full" data-a="makeInvoice" data-id="${j.id}">${inv.no?"儲存並預覽":"產生發票"}</button>
+  </form>`);
+}
+function invoiceHtml(inv){
+  const total = Number(inv.total)||0, gst = Math.round(total/11*100)/100, ex = Math.round((total-gst)*100)/100;
+  const st = S.settings;
+  return `<div class="inv">
+    <div class="invTitle">TAX INVOICE / STATEMENT</div><div class="invSub">Original</div><div class="invRule"></div>
+    <div class="invRow"><div><b>Invoice No:</b> ${esc(inv.no)}</div><div><b>Date:</b> ${dmy(inv.date)}</div></div>
+    <table class="invParty">
+      <tr><td class="lab">TO</td><td>${esc(inv.to)}${inv.addr?"<br>"+esc(inv.addr):""}</td></tr>
+      <tr><td class="lab" style="padding-top:10px">FROM</td><td style="padding-top:10px"><b>${esc(st.bizName||BIZ.name)}</b></td></tr>
+      <tr><td class="lab">ABN (Supplier)</td><td>${esc(st.abn||BIZ.abn)}</td></tr></table>
+    <div class="invHr"></div>
+    <table class="invTbl"><thead><tr><th style="width:17%">QTY</th><th style="width:31%">DESCRIPTION</th><th style="width:18%">PRICE</th><th style="width:15%">GST</th><th>TOTAL</th></tr></thead>
+      <tbody><tr><td>${inv.showDate&&inv.serviceDate?`<b>Service date</b><br>${dmy(inv.serviceDate)}`:""}</td><td>${esc(inv.desc)}</td>
+      <td class="r">${money(ex)}</td><td class="r">${money(gst)}</td><td class="r">${money(total)}</td></tr></tbody></table>
+    <table class="invSum">
+      <tr><td><b>Total (excl. GST)</b></td><td class="r">${money(ex)}</td></tr>
+      <tr><td><b>GST (1/11 of total)</b></td><td class="r">${money(gst)}</td></tr>
+      <tr class="bar"><td>TOTAL INCLUSIVE OF GST</td><td class="r">${money(total)}</td></tr></table>
+    <div class="invHr" style="margin-top:44px"></div>
+    <div class="invPayH">Payment Details</div>
+    <table class="invPay">
+      <tr><td class="lab">Business Name:</td><td>${esc(st.bizName||BIZ.name)}</td></tr>
+      <tr><td class="lab">BSB:</td><td>${esc(st.bankBsb||"")}</td></tr>
+      <tr><td class="lab">Account Number:</td><td>${esc(st.bankAcc||"")}</td></tr>
+      <tr><td class="lab">Email:</td><td>${esc(st.invEmail||BIZ.email)}</td></tr></table>
+  </div>`;
+}
+function showInvoice(inv, jobId){
+  let v = $("#invView");
+  if(!v){ v = document.createElement("div"); v.id = "invView"; document.body.appendChild(v); }
+  v.dataset.job = jobId;
+  v.innerHTML = `<div class="invBar"><button class="btn" data-a="closeInvoice">關閉</button><button class="btn" data-a="editInvoice">修改</button>
+    <span class="grow"></span><button class="btn pri" data-a="printInvoice">存 PDF / 分享</button></div>
+    <div class="invPaper">${invoiceHtml(inv)}</div>
+    <div class="small invHint">按「存 PDF / 分享」→ 右上角分享 ⬆️ →「儲存到檔案」存 PDF，或選「郵件」直接寄給客戶。</div>`;
+  v.style.display = "block"; v.scrollTop = 0; document.body.classList.add("printing-inv");
+}
+function closeInvoice(){ const v = $("#invView"); if(v) v.style.display = "none"; document.body.classList.remove("printing-inv"); }
 function rescheduleForm(j){
   openSheet(`${sheetHead("改期")}
   <form id="f" onsubmit="return false">
@@ -742,6 +847,34 @@ const A = {
   cancelJob: id => cancelForm(S.jobs.find(j=>j.id===id)),
   rescheduleJob: id => rescheduleForm(S.jobs.find(j=>j.id===id)),
   lateJob: id => lateForm(S.jobs.find(j=>j.id===id)),
+  invoiceJob: id => { const j = S.jobs.find(x=>x.id===id); j.invoice ? showInvoice(j.invoice, id) : invoiceForm(j); },
+  editInvoice: () => { const id = $("#invView").dataset.job; closeInvoice(); invoiceForm(S.jobs.find(x=>x.id===id)); },
+  closeInvoice: () => closeInvoice(),
+  printInvoice: () => { const t = document.title, inv = S.jobs.find(x=>x.id===$("#invView").dataset.job)?.invoice;
+    document.title = inv ? `MSJ_TaxInvoice_${inv.no}_${(inv.to||"").replace(/[^A-Za-z0-9]+/g,"_").slice(0,24)}` : "MSJ_TaxInvoice";
+    window.print(); setTimeout(()=>document.title = t, 1500); },
+  makeInvoice: async id => {
+    const j = S.jobs.find(x=>x.id===id);
+    const total = Number(fval("total")); if(!total) return toast("請輸入金額");
+    const no = Number(fval("no")); if(!no) return toast("請輸入發票號碼");
+    const inv = {no, date: fval("date")||todayStr(), to: fval("to"), addr: fval("addr"), desc: fval("desc")||"Cleaning",
+                 total, showDate: $("#f").elements.showDate.checked, serviceDate: j.date};
+    const dup = S.jobs.find(x => x.id!==id && Number(x.invoice?.no)===no);
+    if(dup && !confirmDo(`發票號碼 ${no} 已經用在 ${dup.clientName}，確定還要用？`)) return;
+    let ok = true;
+    await run(async () => {
+      await api.update("jobs", id, {invoice: inv, price: total});
+      const next = Number(S.settings.nextInvoiceNo)||124;
+      if(no >= next) await api.set("settings","main",{nextInvoiceNo: no+1});
+      const c = S.clients.find(x=>x.id===j.clientId);
+      if(c && inv.to && inv.to!==c.name && inv.to!==c.billingName) await api.update("clients", c.id, {billingName: inv.to});
+    }).catch(()=>{ ok=false; });
+    closeSheet(); showInvoice(inv, id);
+  },
+  saveInvSettings: async () => {
+    await run(() => api.set("settings","main",{bizName:$("#invBiz").value.trim(), abn:$("#invAbn").value.trim(), bankBsb:$("#invBsb").value.trim(),
+      bankAcc:$("#invAcc").value.trim(), invEmail:$("#invEmail").value.trim(), nextInvoiceNo:Number($("#invNext").value)||124}), "發票設定已儲存");
+  },
   doReschedule: async (id, el) => {
     const old = S.jobs.find(j=>j.id===id), date = fval("newDate"), time = fval("newTime");
     if(!date) return toast("請選新日期");
