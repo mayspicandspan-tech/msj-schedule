@@ -147,9 +147,14 @@ const DEFAULT_SMS_RESCHEDULE = "Hi {name}, this is MSJ Spotless Solution. Your {
 const DEFAULT_SMS_LATE = "Hi {name}, this is MSJ Spotless Solution. Sorry, we're running about {delay} minutes late due to traffic. We now expect to arrive around {eta}. Thank you for your patience!";
 const DEFAULT_SMS_LATE_SOFT = "Hi {name}, this is MSJ Spotless Solution. Just a quick heads-up that due to traffic we may be running a little late for your {service} today. We'll be there as soon as we can. Thank you for your patience!";
 const DEFAULT_SMS_INVOICE = "Hi {name}, thank you for choosing MSJ Spotless Solution! Here is your tax invoice #{invno} for your {service} on {date}. Total: {total} (inc. GST). Payment details: {bizname}, BSB {bsb}, Account {acc}. Please use #{invno} as the payment reference. Thank you!";
-const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], invoice:["📱 簡訊傳發票","smsInvoice"], late:["傳遲到簡訊","smsLate"], late_soft:["傳遲到簡訊","smsLateSoft"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
-const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US})[k];
+const DEFAULT_SMS_FEEDBACK = "Hi {name}, thank you for choosing MSJ Spotless Solution today! We hope you're happy with your {service}. We'd love to hear your feedback - simply reply to this message. {review}";
+const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], feedback:["⭐ 請客戶反饋","smsFeedback"], invoice:["📱 簡訊傳發票","smsInvoice"], late:["傳遲到簡訊","smsLate"], late_soft:["傳遲到簡訊","smsLateSoft"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
+const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US, feedback:DEFAULT_SMS_FEEDBACK})[k];
 const isCancelled = j => j.status==="cancelled";
+const cashOwed = j => { const l = S.jobs.filter(x => x.clientId===j.clientId && x.id!==j.id && x.payMethod==="cash" && x.status==="done" && !x.cashCollected && x.date < j.date);
+  return {list:l, total: sumAmt(l).total}; };
+const stars = n => { n = Math.max(0, Math.min(5, Number(n)||0)); return n ? "★".repeat(n) + "☆".repeat(5-n) : ""; };
+const fbNote = j => (j.feedbackRating||j.feedbackText) ? `<div class="note" style="background:#fdf4ff;color:#6b21a8">💬 客戶反饋 ${stars(j.feedbackRating)}${j.feedbackText?"："+esc(j.feedbackText):""}${j.feedbackBy?`<div class="small">${esc(j.feedbackBy)} 記錄</div>`:""}</div>` : "";
 const DEFAULT_SMS = "Hi {name}, this is MSJ Spotless Solution. Just confirming your {frequency} {service} on {date} at {time}. Please reply YES to confirm, or call us on 0410 676 909 if anything changes. Thank you!";
 
 /* ---------------- 小工具 ---------------- */
@@ -241,7 +246,7 @@ function initDemo(){
     d.clients.c2 = {name:"David (示範)", phone:"0400 000 002", address:"2 Sample Rd, Eastwood NSW 2122", serviceType:"eol", recurring:false, freqDays:0, accessInfo:"", notes:"", lastServiceDate:"", source:"房仲 / Agency", createdAt:addDays(t,-2)};
     d.clients.c3 = {name:"Green Strata (示範)", phone:"0400 000 003", address:"3 Demo Ave, Carlingford NSW 2118", serviceType:"strata", recurring:true, freqDays:7, accessInfo:"Fob 在管理員處", notes:"垃圾房要沖洗", lastServiceDate:"", source:"Google", createdAt:addDays(t,-20)};
     d.jobs.j1 = {date:t, time:"09:00", crewId:"a", clientId:"c2", clientName:"David (示範)", phone:"0400 000 002", address:"2 Sample Rd, Eastwood NSW 2122", serviceType:"eol", price:420, notes:"烤箱要特別處理", status:"done"};
-    d.jobs.j2 = {date:t, time:"10:30", crewId:"b", clientId:"c3", clientName:"Green Strata (示範)", phone:"0400 000 003", address:"3 Demo Ave, Carlingford NSW 2118", serviceType:"strata", price:250, notes:"", status:"scheduled"};
+    d.jobs.j2 = {date:t, time:"10:30", crewId:"b", clientId:"c3", clientName:"Green Strata (示範)", phone:"0400 000 003", address:"3 Demo Ave, Carlingford NSW 2118", serviceType:"strata", price:250, payMethod:"cash", notes:"", status:"scheduled"};
     return d;
   }
   let authCb = null, demoUser = null;
@@ -282,7 +287,7 @@ function subscribe(){
   unsubs.push(api.watch("crews", r => { S.crews = r.sort((a,b)=>(a.order??0)-(b.order??0) || a.name.localeCompare(b.name)); render(); scheduleCrewSync(); }));
   unsubs.push(api.watch("clients", r => { S.clients = r.sort((a,b)=>a.name.localeCompare(b.name)); render(); scheduleCrewSync(); }));
   unsubs.push(api.watch("jobs", r => { S.jobs = r; render(); scheduleCrewSync(); }, addDays(todayStr(), -JOB_HISTORY_DAYS)));
-  unsubs.push(api.watch("settings", r => { S.settings = r.find(x=>x.id==="main") || {}; render(); }));
+  unsubs.push(api.watch("settings", r => { S.settings = r.find(x=>x.id==="main") || {}; render(); scheduleCrewSync(); }));
   unsubs.push(api.watch("crewJobs", r => { S.crewMirror = Object.fromEntries(r.map(x => [x.id, x])); scheduleCrewSync(); }));
 }
 
@@ -400,19 +405,24 @@ function jobCard(j){
   const done = j.status==="done";
   return `<div class="card job ${done?"done":""}">
     <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
-      <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}${j.price?" · "+money(j.price)+" + GST":""}</div></div>
+      <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}${j.price?" · "+money(j.price)+(j.payMethod==="cash"?" 現金（無 GST）":" + GST"):""}</div></div>
       ${done?`<span class="tag ok">已完成</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
     ${j.rescheduledFrom?`<div class="small" style="margin-top:4px">🔁 由 ${esc(zhDate(j.rescheduledFrom.slice(0,10)))} 改期過來</div>`:""}
     ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
     ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
     ${notes.length?`<div class="note">⚠️ 注意事項：${notes.map(esc).join("<br>")}</div>`:""}
     ${j.leaderNote?`<div class="note" style="background:#eef4ff;color:#23407a">📝 隊長備註：${esc(j.leaderNote)}</div>`:""}
+    ${fbNote(j)}
+    ${j.payMethod==="cash"?`<div class="note" style="background:${j.cashCollected?"#e7f6ec;color:#166534":"#fff7e0;color:#7a5200"}">💵 現金 ${j.price||j.invoice?money(jobAmt(j).total):""}${j.cashCollected?` · ✅ 已收${j.cashSettledWith?"（隨 "+esc(zhDate(j.cashSettledWith))+" 一起收）":""}${j.cashCollectedBy?"（"+esc(j.cashCollectedBy)+"）":""}`:j.cashDeferred?" · ⏭ 下次收":" · 尚未收"}${!j.cashCollected&&cashOwed(j).total?`<div>⚠️ 上次未收 ${money(cashOwed(j).total)}，這次一起收</div>`:""}</div>`:""}
     <div class="btns">
       ${j.address?`<a class="btn" href="${mapUrl(j.address)}" target="_blank" rel="noopener">導航</a>`:""}
       ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">致電</a>`:""}
       ${j.phone?`<button class="btn teal" data-a="sms" data-id="${j.id}">簡訊${j.smsSentAt?" ✓":""}</button>`:""}
       <button class="btn" data-a="toggleDone" data-id="${j.id}">${done?"取消完成":"完成 ✔"}</button>
       ${done?`<button class="btn pri" data-a="invoiceJob" data-id="${j.id}">🧾 ${j.invoice?"發票 #"+esc(j.invoice.no):"開發票"}</button>`:""}
+      ${done&&j.payMethod==="cash"?`<button class="btn ghost" data-a="cashJob" data-id="${j.id}">${j.cashCollected?"改回未收":"💵 已收"}</button>`:""}
+      ${done&&j.phone?`<button class="btn" data-a="fbSmsJob" data-id="${j.id}">⭐ 反饋簡訊${j.feedbackSmsAt?" ✓":""}</button>`:""}
+      ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="fbJob" data-id="${j.id}">💬 反饋</button>`:""}
       ${done||!j.phone?"":`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}" data-a="sendSms" data-id="${j.id}">🚗 遲到</a><button class="btn ghost" data-a="lateJob" data-id="${j.id}" title="附上預計時間">⏱</button>`}
       ${done?"":`<button class="btn" style="color:#1d4ed8;border-color:#c7d7f5" data-a="rescheduleJob" data-id="${j.id}">改期</button>
       <button class="btn" style="color:#b45309;border-color:#f3d19c" data-a="cancelJob" data-id="${j.id}">取消</button>`}
@@ -475,6 +485,8 @@ function settingsView(){
       <label>改期</label><textarea id="smsTplRS" style="min-height:110px">${esc(tplOf("reschedule"))}</textarea>
       <label>取消（客戶取消）</label><textarea id="smsTplCC" style="min-height:110px">${esc(tplOf("cancel_client"))}</textarea>
       <label>取消（我們取消）</label><textarea id="smsTplCU" style="min-height:110px">${esc(tplOf("cancel_us"))}</textarea>
+      <label>完成後請客戶反饋（{review} = Google 評論連結）</label><textarea id="smsTplFB" style="min-height:110px">${esc(tplOf("feedback"))}</textarea>
+      <label>Google 評論連結（選填，https:// 開頭）</label><input id="reviewUrl" type="url" value="${esc(S.settings.reviewUrl||"")}" placeholder="https://g.page/r/...">
       <div class="btns"><button class="btn pri" data-a="saveTpl">儲存範本</button><button class="btn ghost" data-a="resetTpl">恢復預設</button></div></div>
     <h3>發票設定</h3>
     <div class="card">
@@ -494,7 +506,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v3.6</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v4.0</div>`;
 }
 
 
@@ -584,10 +596,17 @@ function reportView(){
       <div style="font-size:30px;font-weight:700">${money(total)}</div>
       <div class="row" style="margin-top:6px;font-size:14px"><div class="grow">未稅 ${money(total-gst)}</div><div>GST ${money(gst)}</div></div>
       <div style="font-size:14px;margin-top:4px">完成 ${done.length} 個工作</div></div>
+    ${(() => { const cash = done.filter(j=>j.payMethod==="cash"), owe = cash.filter(j=>!j.cashCollected);
+      return cash.length ? `<div class="card" style="margin-top:8px"><div class="row"><div class="grow">💵 現金工作 ${cash.length} 個 · 已收 ${money(sumAmt(cash.filter(j=>j.cashCollected)).total)}</div></div>
+        ${owe.length?`<div class="note" style="margin-top:6px">⚠️ 還有 ${owe.length} 個現金未收，共 ${money(sumAmt(owe).total)}：${owe.map(j=>esc(j.clientName)+"（"+esc(zhDate(j.date))+(j.cashDeferred?"・下次收":"")+"）").join("、")}</div>`:`<div class="small" style="margin-top:4px">✅ 現金全部收齊</div>`}</div>` : ""; })()}
     ${noPrice?`<div class="note">有 ${noPrice} 個已完成工作沒填價格，營收會少算，按「改」補上。</div>`:""}
     ${pending.length?`<div class="banner" style="margin-top:8px">⏳ 這段期間有 ${pending.length} 個過去的工作還沒按「完成」</div>`:""}
     ${byCrew.length?`<h3>各小組</h3><div class="card">${byCrew.map(x=>`<div class="row" style="padding:4px 0"><i style="width:10px;height:10px;border-radius:5px;background:${crewColor(x.c.id)}"></i><div class="grow">${esc(x.c.name)}（${x.n}）</div><b>${money(x.sum)}</b></div>`).join("")}</div>`:""}
     ${bySvc.length?`<h3>各服務類型</h3><div class="card">${bySvc.map(x=>`<div class="row" style="padding:4px 0"><div class="grow">${esc(x.sv[1])}（${x.n}）</div><b>${money(x.sum)}</b></div>`).join("")}</div>`:""}
+    ${(() => { const fb = done.filter(j=>j.feedbackRating||j.feedbackText); if(!fb.length) return "";
+      const rated = fb.filter(j=>Number(j.feedbackRating)>0), avg = rated.length ? rated.reduce((a,j)=>a+Number(j.feedbackRating),0)/rated.length : 0;
+      return `<h3>⭐ 客戶反饋</h3><div class="card"><div class="name">${rated.length?avg.toFixed(1)+" / 5 "+stars(Math.round(avg)):""}（${fb.length} 則）</div>
+        ${fb.slice().reverse().slice(0,20).map(j=>`<div style="padding:6px 0;border-top:1px solid #eee"><b>${esc(j.clientName)}</b> <span class="small">${esc(zhDate(j.date))} · ${esc(crewOf(j.crewId)?.name||"")}</span><div>${stars(j.feedbackRating)} ${esc(j.feedbackText||"")}</div></div>`).join("")}</div>`; })()}
     <h3>完成清單</h3>${rows || `<div class="empty">這段期間沒有已完成的工作</div>`}
     ${done.length?`<div style="height:10px"></div><button class="btn pri full" data-a="exportCsv">匯出 CSV（給會計 / Xero）</button>`:""}`;
 }
@@ -643,7 +662,8 @@ function jobForm(j = {}){
     <label>小組 *</label>
     <select name="crewId"><option value="">— 選擇小組 —</option>${S.crews.map(c=>opt(c.id,`${c.name}（${c.leader||""}）`,j.crewId)).join("")}</select>
     <div class="two"><div><label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],j.serviceType||"regular")).join("")}</select></div>
-      <div><label>價格 $（未稅，外加 GST）</label><input name="price" type="number" inputmode="decimal" step="0.01" value="${esc(j.price||"")}"></div></div>
+      <div><label>價格 $（轉帳外加 GST／現金就是這個數）</label><input name="price" type="number" inputmode="decimal" step="0.01" value="${esc(j.price||"")}"></div></div>
+    <label>付款方式</label><select name="payMethod">${opt("transfer","轉帳（外加 GST，隊長看不到金額）",j.payMethod==="cash"?"cash":"transfer")}${opt("cash","💵 現金（不加 GST，隊長看得到金額）",j.payMethod==="cash"?"cash":"transfer")}</select>
     <label>地址</label><input name="address" value="${esc(j.address)}">
     <label>電話</label><input name="phone" type="tel" value="${esc(j.phone)}">
     <label>這次工作的注意事項（組員看得到）</label><textarea name="notes">${esc(j.notes)}</textarea>
@@ -664,6 +684,7 @@ function clientForm(c = {}){
     <label>地址</label><input name="address" value="${esc(c.address)}">
     <div class="two"><div><label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],c.serviceType||"regular")).join("")}</select></div>
       <div><label>預設價格 $（未稅）</label><input name="price" type="number" inputmode="decimal" step="0.01" value="${esc(c.price||"")}"></div></div>
+    <label>付款方式</label><select name="payMethod">${opt("transfer","轉帳（外加 GST，隊長看不到金額）",c.payMethod==="cash"?"cash":"transfer")}${opt("cash","💵 現金（不加 GST，隊長看得到金額）",c.payMethod==="cash"?"cash":"transfer")}</select>
     <label>類型</label><select name="recurring" data-change="toggleFreq">${opt("0","一次性",c.recurring?"1":"0")}${opt("1","定期",c.recurring?"1":"0")}</select>
     <div id="freqBox" style="display:${c.recurring?"block":"none"}">
       <div class="two"><div><label>頻率</label><select name="freq" data-change="toggleFreq">${FREQS.map(f=>opt(f[0],f[1],custom?"":fd)).join("")}${opt("custom","自訂天數",custom?"custom":"")}</select></div>
@@ -730,7 +751,7 @@ const gstSplit = (amt, mode) => { const a = r2(amt);
   if(mode==="ex"){ const gst = r2(a*0.1); return {ex:a, gst, total:r2(a+gst)}; }
   const gst = r2(a/11); return {ex:r2(a-gst), gst, total:a}; };
 // 工作價格一律是「未稅」，GST 外加 10%；有開發票就以發票金額為準
-const jobAmt = j => j.invoice ? invAmounts(j.invoice) : gstSplit(Number(j.price)||0, "ex");
+const jobAmt = j => j.invoice ? invAmounts(j.invoice) : j.payMethod==="cash" ? (p => ({ex:p, gst:0, total:p}))(r2(Number(j.price)||0)) : gstSplit(Number(j.price)||0, "ex");
 const sumAmt = list => list.reduce((a,j) => { const x = jobAmt(j); return {ex:r2(a.ex+x.ex), gst:r2(a.gst+x.gst), total:r2(a.total+x.total)}; }, {ex:0,gst:0,total:0});
 const invAmounts = inv => { const total = r2(inv.total); const gst = inv.gst ?? r2(total/11); return {total, gst, ex: inv.ex ?? r2(total-gst)}; };
 const dmy = s => { if(!s) return ""; const [y,m,d] = s.split("-"); return `${d}/${m}/${y}`; };
@@ -896,10 +917,20 @@ function crewJobDoc(j){
   return {date:j.date, time:j.time||"", crewId:j.crewId, crewName:crewOf(j.crewId)?.name||"", clientName:j.clientName||"",
     address:j.address||"", phone:j.phone||"", serviceType:j.serviceType||"other", notes:j.notes||"", clientNotes:c.notes||"",
     accessInfo:c.accessInfo||"", recurring:c.recurring?freqLabel(c.freqDays):"", status:j.status||"scheduled",
-    leaderNote:j.leaderNote||"", doneBy:j.doneBy||""};
+    leaderNote:j.leaderNote||"", doneBy:j.doneBy||"",
+    amount: j.payMethod==="cash" && (j.price||j.invoice) ? jobAmt(j).total : "",
+    payMethod: j.payMethod==="cash" ? "cash" : "", cashCollected: !!j.cashCollected, cashDeferred: !!j.cashDeferred,
+    cashOwed: cashOwed(j).total, cashOwedDates: cashOwed(j).list.map(x=>x.date).sort().join(","),
+    feedbackRating: Number(j.feedbackRating)||0, feedbackText: j.feedbackText||"", feedbackSmsAt: j.feedbackSmsAt||"",
+    fbSms: buildSms(j, j.date, j.time, "feedback")};
+}
+function settlePrevCash(){
+  S.jobs.filter(j => j.cashPrevCollected && j.cashCollected).forEach(j => cashOwed(j).list.forEach(x =>
+    api.update("jobs", x.id, {cashCollected:true, cashCollectedAt: j.cashCollectedAt||new Date().toISOString(), cashCollectedBy: j.cashCollectedBy||"", cashSettledWith: j.date}).catch(()=>{})));
 }
 function syncCrewJobs(){
   if(S.role!=="admin" || !S.crewMirror) return;
+  settlePrevCash();
   const from = addDays(todayStr(),-1), to = addDays(todayStr(),21), want = {};
   S.jobs.forEach(j => { if(j.date>=from && j.date<=to && j.crewId && !isCancelled(j)) want[j.id] = crewJobDoc(j); });
   for(const [id,d] of Object.entries(want)){ const cur = S.crewMirror[id];
@@ -911,6 +942,24 @@ function subscribeLeader(){
   unsubs.forEach(u => u()); unsubs = [];
   unsubs.push(api.watchWhere("crewJobs", "crewId", S.myCrew, r => { S.ldJobs = r; render(); }));
   unsubs.push(api.watchDoc("crews", S.myCrew, c => { S.ldCrew = c; render(); }));
+}
+function cashSettleCard(list){
+  const cash = list.filter(j => j.payMethod==="cash"); if(!cash.length) return "";
+  const settled = cash.every(j => j.cashCollected || j.cashDeferred);
+  const row = j => { const amt = Number(j.amount)||0, owed = Number(j.cashOwed)||0, notDone = j.status!=="done";
+    const cur = j.cashDeferred ? "defer" : j.cashCollected ? (j.cashPrevCollected||!owed ? "all" : "this") : (owed ? "all" : "all");
+    return `<div style="padding:8px 0;border-top:1px solid #eee"><div class="row"><div class="grow"><b>${esc(j.clientName)}</b>${notDone?` <span class="tag">還沒完成</span>`:""}</div><b>${money(amt+owed)}</b></div>
+      ${owed?`<div class="small">含上次未收 ${money(owed)}</div>`:""}
+      <select name="cash_${esc(j.id)}" ${notDone?"disabled":""}>
+        ${opt("all", owed?`✅ 有收 ${money(amt+owed)}（含上次）`:`✅ 有收 ${money(amt)}`, cur)}
+        ${owed?opt("this", `只收這次 ${money(amt)}`, cur):""}
+        ${opt("defer", "⏭ 沒給，下次收", cur)}
+      </select></div>`; };
+  return `<div class="card" style="margin-top:16px"><form id="cashF" onsubmit="return false">
+    <div class="name">💵 今天現金結算 ${settled?`<span class="tag ok">已送出</span>`:""}</div>
+    <div class="sub">收工後再填就好。預設都是「有收」，只要改沒給錢的那幾家。</div>
+    ${cash.map(row).join("")}
+    <div style="height:10px"></div><button class="btn pri full" data-a="ldSettle">${settled?"更新結算":"送出今天結算"}</button></form></div>`;
 }
 function leaderView(){
   const t = todayStr(), tm = addDays(t,1), day = S.ldDay==="tomorrow" ? tm : t;
@@ -926,11 +975,17 @@ function leaderView(){
       ${j.accessInfo?`<div class="access">🔑 ${esc(j.accessInfo)}</div>`:""}
       ${notes.length?`<div class="note">⚠️ 注意事項：${notes.map(esc).join("<br>")}</div>`:""}
       ${j.leaderNote?`<div class="note" style="background:#eef4ff;color:#23407a">📝 我的備註：${esc(j.leaderNote)}</div>`:""}
+      ${fbNote(j)}
+      ${j.payMethod==="cash"?`<div class="note" style="background:${j.cashCollected?"#e7f6ec;color:#166534":"#fff7e0;color:#7a5200"}">💵 收現金 ${j.amount!==""&&j.amount!=null?`<b>${money(j.amount)}</b>`:""}${j.cashCollected?" · ✅ 已收":j.cashDeferred?" · ⏭ 下次收":""}${!j.cashCollected&&j.cashOwed?`<div>⚠️ 上次未收 <b>${money(j.cashOwed)}</b>（${esc((j.cashOwedDates||"").split(",").filter(Boolean).map(zhDate).join("、"))}），這次一起收共 <b>${money((Number(j.amount)||0)+Number(j.cashOwed))}</b></div>`:""}</div>`:""}
       <div class="btns">
         ${j.address?`<a class="btn" href="${mapUrl(j.address)}" target="_blank" rel="noopener">導航</a>`:""}
         ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">致電</a>`:""}
         ${!done&&j.phone?`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}">🚗 遲到</a>`:""}
-        <button class="btn ${done?"":"pri"}" data-a="ldDone" data-id="${j.id}">${done?"取消完成":"完成 ✔"}</button>
+        ${done?`<button class="btn" data-a="ldDone" data-id="${j.id}">取消完成</button>`
+          :j.phone?`<a class="btn pri" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldDone" data-id="${j.id}">完成 ✔ ＋ 傳反饋簡訊</a>`
+          :`<button class="btn pri" data-a="ldDone" data-id="${j.id}">完成 ✔</button>`}
+        ${done&&j.phone?`<a class="btn ${j.feedbackSmsAt?"ghost":""}" style="${j.feedbackSmsAt?"":"color:#b91c1c;border-color:#f5b5b5"}" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldFbSms" data-id="${j.id}">${j.feedbackSmsAt?"⭐ 反饋簡訊 ✓（再傳一次）":"⚠️ 反饋簡訊還沒傳"}</a>`:""}
+        ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="ldFb" data-id="${j.id}">💬 記錄反饋</button>`:""}
         <button class="btn ghost" data-a="ldNote" data-id="${j.id}">📝 備註</button>
       </div></div>`; };
   return `<header><h1>MSJ · ${esc(crewName)}</h1><span class="badge" style="background:#e0f5f3;color:#0c7a72">隊長</span>${DEMO?`<span class="badge">示範模式</span>`:""}</header>
@@ -940,6 +995,7 @@ function leaderView(){
         <button class="btn ${day===tm?"pri":""}" data-a="ldDay" data-id="tomorrow">明天（${nM}）</button></div>
       <div class="small" style="margin:10px 4px">${zhDate(day)}</div>
       ${list.map(card).join("") || `<div class="card"><div class="name">這天沒有工作</div><div class="sub">有新工作時會自動出現。</div></div>`}
+      ${day===t?cashSettleCard(list):""}
       ${S.ldCrew?`<div class="card" style="margin-top:16px"><div class="row"><div class="grow"><div class="name">👥 我的組員</div>
         <div class="sub">${(S.ldCrew.members||[]).map(m=>esc(m.name)).join("、")||"還沒有組員"}</div></div>
         <button class="btn" data-a="ldMembers">修改</button></div></div>`:""}
@@ -979,6 +1035,7 @@ function buildSms(j, date, time, kind="confirm", extra={}){
             .replaceAll("{olddate}", j.oldDate ? enDate(j.oldDate) + (j.oldTime && j.oldTime!==time ? " " + time12(j.oldTime) : "") : "your original date")
             .replaceAll("{invno}", j.invoice?.no ?? "").replaceAll("{total}", j.invoice ? money(j.invoice.total) : "")
             .replaceAll("{bsb}", S.settings.bankBsb||"").replaceAll("{acc}", S.settings.bankAcc||"").replaceAll("{bizname}", S.settings.bizName||BIZ.name)
+            .replaceAll("{review}", /^https:\/\//.test(S.settings.reviewUrl||"") ? "If you have a moment, a Google review would mean a lot to us: " + S.settings.reviewUrl : "")
             .replaceAll("{delay}", extra.delay||"").replaceAll("{eta}", extra.eta||"")
             .replaceAll("{date}", date?enDate(date):"").replaceAll("{time}", time12(time))
             .replace(/ {2,}/g, " ").replace(/ ([,.!?])/g, "$1");
@@ -991,12 +1048,19 @@ function smsForm(j, kind="confirm"){
       <div><label>時間（可改）</label><input name="time" type="time" value="${esc(j.time)}" data-change="smsRefresh" data-id="${j.id}" data-kind="${kind}"></div></div>
     <label>簡訊內容（可直接修改）</label><textarea name="msg" style="min-height:150px" data-input="smsMsg">${esc(buildSms(j, j.date, j.time, kind))}</textarea>
     <div style="height:14px"></div>
-    <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, kind))}" data-a="sendSms" data-id="${j.id}">開啟 iPhone 簡訊</a>
+    <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, kind))}" data-a="sendSms" data-id="${j.id}" data-kind="${kind}">開啟 iPhone 簡訊</a>
     <div style="height:8px"></div>
     <button class="btn full" data-a="copySms" data-id="${j.id}">複製內容（備用）</button>
     <div class="small" style="margin-top:8px">會打開手機內建簡訊，內容已填好，按傳送即可（免費）。<br>如果沒跳出簡訊：按「複製內容」，自己打開簡訊貼上。</div>
   </form>`);
 }
+
+function fbForm(j, leader){ if(!j) return;
+  const r = Number(j.feedbackRating)||0;
+  openSheet(`${sheetHead("💬 客戶反饋")}<form id="f" onsubmit="return false"><div class="sub">${esc(j.clientName)} · ${esc(zhDate(j.date))}</div>
+    <label>滿意度</label><select name="rating">${[5,4,3,2,1,0].map(n=>opt(String(n), n?stars(n)+"（"+n+"）":"— 未評分 —", String(r||(j.feedbackText?0:5)))).join("")}</select>
+    <label>客戶說了什麼（例如回覆的簡訊內容）</label><textarea name="fbtext" style="min-height:120px" maxlength="500">${esc(j.feedbackText)}</textarea>
+    <div style="height:14px"></div><button class="btn pri full" data-a="saveFb" data-id="${j.id}" data-ld="${leader?1:0}">儲存反饋</button></form>`); }
 
 /* ---------------- 動作 ---------------- */
 const run = async (fn, ok) => { try { await fn(); if(ok) toast(ok); return true; } catch(e){ console.error(e); toast("失敗："+(e.code||e.message)); return false; } };
@@ -1021,14 +1085,15 @@ const A = {
 
   newJob: () => jobForm({date:S.date}),
   editJob: id => jobForm(S.jobs.find(j=>j.id===id)),
-  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, date:S.date}); },
-  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, date:el.dataset.date, crewId:el.dataset.crew}); },
+  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, payMethod:c.payMethod, date:S.date}); },
+  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, payMethod:c.payMethod, date:el.dataset.date, crewId:el.dataset.crew}); },
   saveJob: async id => {
     const clientId = fval("clientId"), date = fval("date"), crewId = fval("crewId");
     if(!clientId) return toast("請選擇客戶"); if(!date) return toast("請選日期"); if(!crewId) return toast("請選小組");
     const c = S.clients.find(x=>x.id===clientId);
+    if(fval("payMethod")==="cash" && !(Number(fval("price"))>0) && !confirmDo("這是現金工作但沒填價格，隊長會不知道要收多少。\n還是要儲存嗎？")) return;
     const data = {clientId, clientName:c?.name||"", date, time:fval("time"), crewId, serviceType:fval("serviceType"),
-                  address:fval("address"), phone:fval("phone"), notes:fval("notes"), price:Number(fval("price"))||0};
+                  address:fval("address"), phone:fval("phone"), notes:fval("notes"), price:Number(fval("price"))||0, payMethod: fval("payMethod")==="cash"?"cash":"transfer"};
     const old = id ? S.jobs.find(j=>j.id===id) : null;
     const moved = old && (old.date!==data.date || (old.time||"")!==(data.time||"")) && !isCancelled(old) && old.status!=="done";
     if(moved) Object.assign(data, {rescheduledFrom: old.date + (old.time?" "+old.time:""), rescheduledAt: new Date().toISOString()});
@@ -1055,9 +1120,40 @@ const A = {
   lateJob: id => lateForm(S.jobs.find(j=>j.id===id)),
   // ---- 隊長模式 ----
   ldDay: id => { S.ldDay = id; render(); },
-  ldDone: async id => { const j = S.ldJobs.find(x=>x.id===id); const done = j.status!=="done";
+  ldDone: async (id, el) => { const j = S.ldJobs.find(x=>x.id===id); const done = j.status!=="done";
+    if(!done && !confirmDo("確定取消完成？")) return;
     const upd = {status: done?"done":"scheduled", doneAt: done?new Date().toISOString():"", doneBy: S.user.email};
+    if(done && el?.tagName==="A") upd.feedbackSmsAt = new Date().toISOString();
     const ok = await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, done?"已標記完成":"已取消完成"); },
+  ldCash: async (id, el) => { const j = S.ldJobs.find(x=>x.id===id); if(!j || j.payMethod!=="cash") return; const v = !j.cashCollected;
+    if(!v && !confirmDo("確定改回「尚未收現金」？")) return;
+    const upd = {cashCollected: v, cashCollectedAt: v?new Date().toISOString():"", cashCollectedBy: S.user.email, cashPrevCollected: v && el?.dataset.prev==="1"};
+    await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, v?"已記錄收到現金":"已改回未收"); },
+  ldSettle: async () => {
+    const f = $("#cashF"); if(!f) return; const now = new Date().toISOString(), me = S.user.email; let n = 0, owe = 0;
+    const todo = (S.ldJobs||[]).filter(j => j.payMethod==="cash" && j.status==="done" && j.date===todayStr() && f.elements["cash_"+j.id]);
+    if(!todo.length) return toast("還沒有完成的現金工作");
+    const ok = await run(async () => { for(const j of todo){ const v = f.elements["cash_"+j.id].value;
+      const upd = v==="defer"
+        ? {cashCollected:false, cashCollectedAt:"", cashCollectedBy:me, cashPrevCollected:false, cashDeferred:true, cashDeferredAt:now, cashDeferredBy:me}
+        : {cashCollected:true, cashCollectedAt:now, cashCollectedBy:me, cashPrevCollected: v==="all" && Number(j.cashOwed)>0, cashDeferred:false, cashDeferredAt:"", cashDeferredBy:me};
+      if(v==="defer") owe++; else n++;
+      await api.update("jobs", j.id, upd); await api.update("crewJobs", j.id, upd); } });
+    if(ok) toast(`已送出：有收 ${n} 家${owe?`、下次收 ${owe} 家`:""}`); },
+  ldDefer: async id => { const j = S.ldJobs.find(x=>x.id===id); if(!j || j.payMethod!=="cash") return; const v = !j.cashDeferred;
+    const upd = {cashDeferred: v, cashDeferredAt: v?new Date().toISOString():"", cashDeferredBy: S.user.email};
+    await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, v?"已記錄：下次收":"已取消下次收"); },
+  cashJob: async id => { const j = S.jobs.find(x=>x.id===id); if(!j) return; const v = !j.cashCollected;
+    await run(() => api.update("jobs", id, {cashCollected: v, cashCollectedAt: v?new Date().toISOString():"", cashCollectedBy: S.user.email, cashSettledWith: ""}), v?"已記錄收到現金":"已改回未收"); },
+  ldFbSms: id => { const upd = {feedbackSmsAt: new Date().toISOString()};
+    api.update("jobs", id, upd).then(() => api.update("crewJobs", id, upd)).catch(()=>{}); },
+  ldFb: id => fbForm(S.ldJobs.find(x=>x.id===id), true),
+  fbJob: id => fbForm(S.jobs.find(x=>x.id===id), false),
+  fbSmsJob: id => smsForm(S.jobs.find(x=>x.id===id), "feedback"),
+  saveFb: async (id, el) => { const leader = el.dataset.ld==="1";
+    const upd = {feedbackRating: Math.max(0, Math.min(5, parseInt(fval("rating"),10)||0)), feedbackText: fval("fbtext").slice(0,500),
+                 feedbackAt: new Date().toISOString(), feedbackBy: S.user.email};
+    const ok = await run(async () => { await api.update("jobs", id, upd); if(leader) await api.update("crewJobs", id, upd); }, "反饋已儲存"); if(ok) closeSheet(); },
   ldNote: id => { const j = S.ldJobs.find(x=>x.id===id);
     openSheet(`${sheetHead("📝 工作備註")}<form id="f" onsubmit="return false"><div class="sub">${esc(j.clientName)} · ${esc(time12(j.time))}</div>
       <label>備註（老闆看得到，例如：客戶不在家、多做了陽台）</label><textarea name="note" style="min-height:120px">${esc(j.leaderNote)}</textarea>
@@ -1127,9 +1223,9 @@ const A = {
     if(sendSms && j.phone) smsForm({...j, ...upd}, by==="us" ? "cancel_us" : "cancel_client"); else closeSheet();
   },
   restoreJob: async id => { if(confirmDo("恢復這個工作？")) await run(() => api.update("jobs", id, {status:"scheduled", cancelBy:"", cancelReason:"", cancelledAt:""}), "已恢復"); },
-  sendSms: id => {
+  sendSms: (id, el) => {
     // 由 <a href="sms:..."> 直接跳轉（使用者點擊，iPhone 最穩）；這裡只記錄已發送
-    api.update("jobs", id, {smsSentAt: new Date().toISOString()}).catch(()=>{});
+    api.update("jobs", id, el?.dataset.kind==="feedback" ? {feedbackSmsAt: new Date().toISOString()} : {smsSentAt: new Date().toISOString()}).catch(()=>{});
     setTimeout(closeSheet, 800);
   },
   copySms: async id => {
@@ -1148,7 +1244,7 @@ const A = {
     let freqDays = 0;
     if(recurring){ const fr = fval("freq"); freqDays = fr==="custom" ? Number(fval("customDays")) : Number(fr); if(!freqDays) return toast("請輸入頻率天數"); }
     const data = {name, phone:fval("phone"), address:fval("address"), serviceType:fval("serviceType"), recurring, freqDays,
-                  lastServiceDate: recurring ? fval("lastServiceDate") : "", accessInfo:fval("accessInfo"), notes:fval("notes"), price:Number(fval("price"))||0, source:fval("source")};
+                  lastServiceDate: recurring ? fval("lastServiceDate") : "", accessInfo:fval("accessInfo"), notes:fval("notes"), price:Number(fval("price"))||0, source:fval("source"), payMethod: fval("payMethod")==="cash"?"cash":"transfer"};
     const old = id ? S.clients.find(c=>c.id===id) : null;
     let msg = "已儲存", changed = 0;
     const ok = await run(async () => {
@@ -1162,6 +1258,7 @@ const A = {
         if(j.clientName !== data.name) u.clientName = data.name;
         if((j.phone||"") === (old?.phone||"") && j.phone !== data.phone) u.phone = data.phone;
         if((j.address||"") === (old?.address||"") && j.address !== data.address) u.address = data.address;
+        if((j.payMethod||"transfer") === (old?.payMethod||"transfer") && (j.payMethod||"transfer") !== data.payMethod) u.payMethod = data.payMethod;
         if(Object.keys(u).length){ await api.update("jobs", j.id, u); changed++; }
       }
       if(changed) msg = `已儲存，並更新 ${changed} 個未來工作`;
@@ -1188,8 +1285,8 @@ const A = {
     if(n) return toast(`這組還有 ${n} 個未來工作，請先改派`);
     if(confirmDo("確定刪除小組？")) { await run(() => api.remove("crews", id), "已刪除"); closeSheet(); }
   },
-  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsInvoice:$("#smsTplIV").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim()}), "範本已儲存"); },
-  resetTpl: async () => { if(confirmDo("全部範本都恢復預設？")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsInvoice:DEFAULT_SMS_INVOICE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US}), "已恢復預設"); }
+  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsInvoice:$("#smsTplIV").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim(), smsFeedback:$("#smsTplFB").value.trim(), reviewUrl: /^https:\/\/[^\s<>"]+$/.test($("#reviewUrl").value.trim()) ? $("#reviewUrl").value.trim() : ""}), "範本已儲存"); },
+  resetTpl: async () => { if(confirmDo("全部範本都恢復預設？")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsInvoice:DEFAULT_SMS_INVOICE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US, smsFeedback:DEFAULT_SMS_FEEDBACK}), "已恢復預設"); }
 };
 
 const CHANGE = {
@@ -1202,7 +1299,7 @@ const CHANGE = {
   rpTo: el => { S.rpTo = el.value; render(); },
   pickClient: () => {
     const c = S.clients.find(x=>x.id===fval("clientId")); if(!c) return;
-    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular"; if(c.price) f.price.value = c.price;
+    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular"; if(c.price) f.price.value = c.price; f.payMethod.value = c.payMethod==="cash"?"cash":"transfer";
   },
   toggleFreq: () => {
     $("#freqBox").style.display = fval("recurring")==="1" ? "block" : "none";
