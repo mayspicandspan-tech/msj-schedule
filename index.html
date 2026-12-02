@@ -39,6 +39,13 @@ nav .dot{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);co
 .tag{font-size:12px;padding:2px 8px;border-radius:9px;background:#eef1f6;color:var(--sub);white-space:nowrap}
 .tag.ok{background:#e2f5ea;color:var(--ok)}.tag.red{background:#fde7e7;color:var(--red)}.tag.teal{background:#e0f5f3;color:#0c7a72}.tag.quote{background:#fde8c8;color:#9a4a00;font-weight:600}
 .card.quote{border-left:5px solid #f59e0b;background:#fffaf1}
+.addons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
+.addon{margin:0!important;display:block;cursor:pointer}
+.addon input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.addon span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 8px;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:15px;font-weight:600;color:var(--sub);text-align:center;transition:all .15s}
+.addon input:checked + span{border-color:#0c7a72;background:#e0f5f3;color:#0c5f59}
+.addon input:checked + span::before{content:"✓";font-weight:800}
+.addon input:focus-visible + span{outline:3px solid #9ad8d2}
 .crewH{display:flex;align-items:center;gap:8px;margin:16px 4px 8px;font-weight:700}
 .crewH i{width:10px;height:10px;border-radius:5px;display:inline-block}
 .crewH span{font-weight:400;color:var(--sub);font-size:13px}
@@ -178,11 +185,19 @@ const enDate = s => parse(s).toLocaleDateString("en-AU", {weekday:"long", day:"n
 const time12 = t => { if(!t) return ""; let [h,m] = t.split(":").map(Number); const ap = h>=12?"pm":"am"; h = h%12||12; return `${h}:${pad(m)}${ap}`; };
 const svc = k => SERVICES.find(s => s[0]===k) || SERVICES[SERVICES.length-1];
 // 附加服務（可勾選，跟主要服務一起做）
-const ADDONS = [["carpet","地毯清洗","carpet clean","Carpet cleaning"]];
+const ADDONS = [
+  ["carpet","🟫 地毯清洗","carpet clean","Carpet cleaning"],
+  ["window","🪟 窗戶","window clean","Window cleaning"],
+  ["oven","🔥 烤箱","oven clean","Oven cleaning"],
+  ["fridge","🧊 冰箱","fridge clean","Fridge cleaning"],
+  ["balcony","🌿 陽台","balcony clean","Balcony cleaning"],
+  ["walls","🧽 牆面","wall spot clean","Wall spot cleaning"]
+];
 const addonsOf = x => (Array.isArray(x?.addons) ? x.addons : []).filter(a => ADDONS.some(d=>d[0]===a) && a!==x.serviceType);
 const svcZh = x => [svc(x.serviceType)[1], ...addonsOf(x).map(a=>ADDONS.find(d=>d[0]===a)[1])].join(" ＋ ");
 const svcEn = x => [svc(x.serviceType)[2], ...addonsOf(x).map(a=>ADDONS.find(d=>d[0]===a)[2])].join(" + ");
-const addonBoxes = x => `<div style="margin-top:6px">${ADDONS.map(d=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-weight:500"><input type="checkbox" name="addon_${d[0]}" style="width:auto" ${addonsOf({...x, serviceType:""}).includes(d[0])?"checked":""}> ＋ 加${d[1]}</label>`).join("")}</div>`;
+const addonHint = c => { const l = addonsOf({...c, serviceType:""}); return l.length ? `💡 這位客戶有時會加：${l.map(a=>ADDONS.find(d=>d[0]===a)[1]).join("、")}（這次需要才點）` : ""; };
+const addonBoxes = (x, label = "附加項目（點一下選取，可選多個）", hint = "") => `<label>${label}</label><div class="small" id="addonHint" style="color:#0c5f59;margin:2px 0 4px">${esc(hint)}</div><div class="addons">${ADDONS.map(d=>`<label class="addon"><input type="checkbox" name="addon_${d[0]}" ${addonsOf({...x, serviceType:""}).includes(d[0])?"checked":""}><span>${d[1]}</span></label>`).join("")}</div>`;
 const addonVals = () => ADDONS.map(d=>d[0]).filter(k => $("#f").elements["addon_"+k]?.checked);
 const telNum = p => String(p||"").replace(/[^\d+]/g,"");
 const smsHref = (phone, msg) => `sms:${telNum(phone)}${isIOS?"&":"?"}body=${encodeURIComponent(msg)}`;
@@ -524,7 +539,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v4.6</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v4.8</div>`;
 }
 
 
@@ -679,7 +694,7 @@ function jobForm(j = {}){
     <label>小組 *</label>
     <select name="crewId"><option value="">— 選擇小組 —</option>${S.crews.map(c=>opt(c.id,`${c.name}（${c.leader||""}）`,j.crewId)).join("")}</select>
     <label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],j.serviceType||"regular")).join("")}</select>
-    ${addonBoxes(j)}
+    ${addonBoxes(j, "這次的附加項目（點一下選取，可選多個）", addonHint(S.clients.find(x=>x.id===j.clientId)))}
     <label>地址</label><input name="address" value="${esc(j.address)}">
     <label>電話</label><input name="phone" type="tel" value="${esc(j.phone)}">
     <label>這次工作的注意事項（組員看得到）</label><textarea name="notes">${esc(j.notes)}</textarea>
@@ -700,7 +715,7 @@ function clientForm(c = {}){
     <label>電話</label><input name="phone" type="tel" value="${esc(c.phone)}">
     <label>地址</label><input name="address" value="${esc(c.address)}">
     <label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],c.serviceType||"regular")).join("")}</select>
-    ${addonBoxes(c)}
+    ${addonBoxes(c, "這位客戶常加的項目（排班時不會自動選，只會提醒你）")}
     <label>類型</label><select name="recurring" data-change="toggleFreq">${opt("0","一次性",c.recurring?"1":"0")}${opt("1","定期",c.recurring?"1":"0")}</select>
     <div id="freqBox" style="display:${c.recurring?"block":"none"}">
       <div class="two"><div><label>頻率</label><select name="freq" data-change="toggleFreq">${FREQS.map(f=>opt(f[0],f[1],custom?"":fd)).join("")}${opt("custom","自訂天數",custom?"custom":"")}</select></div>
@@ -1103,8 +1118,8 @@ const A = {
 
   newJob: () => jobForm({date:S.date}),
   editJob: id => jobForm(S.jobs.find(j=>j.id===id)),
-  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:isQuoteClient(c)?"quote":c.serviceType, addons:c.addons||[], price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:S.date}); },
-  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, addons:c.addons||[], price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:el.dataset.date, crewId:el.dataset.crew}); },
+  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:isQuoteClient(c)?"quote":c.serviceType, price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:S.date}); },
+  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:el.dataset.date, crewId:el.dataset.crew}); },
   saveJob: async id => {
     const clientId = fval("clientId"), date = fval("date"), crewId = fval("crewId");
     if(!clientId) return toast("請選擇客戶"); if(!date) return toast("請選日期"); if(!crewId) return toast("請選小組");
@@ -1281,7 +1296,6 @@ const A = {
         if((j.phone||"") === (old?.phone||"") && j.phone !== data.phone) u.phone = data.phone;
         if((j.address||"") === (old?.address||"") && j.address !== data.address) u.address = data.address;
         if((j.payMethod||"transfer") === (old?.payMethod||"transfer") && (j.payMethod||"transfer") !== data.payMethod) u.payMethod = data.payMethod;
-        if(JSON.stringify(j.addons||[]) === JSON.stringify(old?.addons||[]) && JSON.stringify(j.addons||[]) !== JSON.stringify(data.addons)) u.addons = data.addons;
         if((j.priceMode||"ex") === (old?.priceMode||"ex") && (j.priceMode||"ex") !== data.priceMode) u.priceMode = data.priceMode;
         if(Object.keys(u).length){ await api.update("jobs", j.id, u); changed++; }
       }
@@ -1323,7 +1337,7 @@ const CHANGE = {
   rpTo: el => { S.rpTo = el.value; render(); },
   pickClient: () => {
     const c = S.clients.find(x=>x.id===fval("clientId")); if(!c) return;
-    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular"; ADDONS.forEach(d => { if(f["addon_"+d[0]]) f["addon_"+d[0]].checked = (c.addons||[]).includes(d[0]); });
+    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular"; ADDONS.forEach(d => { if(f["addon_"+d[0]]) f["addon_"+d[0]].checked = false; }); const h = $("#addonHint"); if(h) h.textContent = addonHint(c);
   },
   toggleFreq: () => {
     $("#freqBox").style.display = fval("recurring")==="1" ? "block" : "none";
