@@ -529,8 +529,8 @@ function jobCard(j){
       <button class="btn" data-a="toggleDone" data-id="${j.id}">${done?"取消完成":"完成 ✔"}</button>
       ${done?`<button class="btn pri" data-a="invoiceJob" data-id="${j.id}">🧾 ${j.invoice?"發票 #"+esc(j.invoice.no):"開發票"}</button>`:""}
       ${done&&isCash(j)?`<button class="btn ghost" data-a="cashJob" data-id="${j.id}">${j.cashCollected?"改回未確認":"📌 確認"}</button>`:""}
-      ${done&&j.phone?`<button class="btn" data-a="fbSmsJob" data-id="${j.id}">⭐ 反饋簡訊${j.feedbackSmsAt?" ✓":""}</button>`:""}
-      ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="fbJob" data-id="${j.id}">💬 反饋</button>`:""}
+      ${done&&j.phone?`<button class="btn" data-a="fbSmsJob" data-id="${j.id}">📲 傳反饋表給客戶${j.feedbackSmsAt?" ✓":""}</button>`:""}
+      ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="fbJob" data-id="${j.id}">✏️ 手動記錄</button>`:""}
       ${done||!j.phone?"":`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}" data-a="sendSms" data-id="${j.id}">🚗 遲到</a><button class="btn ghost" data-a="lateJob" data-id="${j.id}" title="附上預計時間">⏱</button>`}
       ${done?"":`<button class="btn" style="color:#1d4ed8;border-color:#c7d7f5" data-a="rescheduleJob" data-id="${j.id}">改期</button>
       <button class="btn" style="color:#b45309;border-color:#f3d19c" data-a="cancelJob" data-id="${j.id}">取消</button>`}
@@ -1177,15 +1177,16 @@ function smsForm(j, kind="confirm"){
     <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, kind))}" data-a="sendSms" data-id="${j.id}" data-kind="${kind}">開啟 iPhone 簡訊</a>
     <div style="height:8px"></div>
     <button class="btn full" data-a="copySms" data-id="${j.id}">複製內容（備用）</button>
+    ${kind==="feedback" ? `<div style="height:8px"></div><button class="btn full" data-a="fbSmsJob" data-id="${j.id}" data-kind="${reviewKindOf(j)}">🌟 改傳 Google 評價邀請</button>` : kind.startsWith("review") ? `<div style="height:8px"></div><button class="btn full" data-a="fbSmsJob" data-id="${j.id}" data-kind="feedback">📝 改傳反饋表（打星＋勾選）</button>` : ""}
     <div class="small" style="margin-top:8px">會打開手機內建簡訊，內容已填好，按傳送即可（免費）。<br>如果沒跳出簡訊：按「複製內容」，自己打開簡訊貼上。</div>
   </form>`);
 }
 
 function fbForm(j, leader){ if(!j) return;
   const r = Number(j.feedbackRating)||0;
-  openSheet(`${sheetHead("💬 客戶反饋")}<form id="f" onsubmit="return false"><div class="sub">${esc(j.clientName)} · ${esc(zhDate(j.date))}</div>
+  openSheet(`${sheetHead("✏️ 手動記錄客戶反饋")}<form id="f" onsubmit="return false"><div class="sub">${esc(j.clientName)} · ${esc(zhDate(j.date))}</div>
     <label>滿意度</label><select name="rating">${[5,4,3,2,1,0].map(n=>opt(String(n), n?stars(n)+"（"+n+"）":"— 未評分 —", String(r||(j.feedbackText?0:5)))).join("")}</select>
-    <label>客戶說了什麼（例如回覆的簡訊內容）</label><textarea name="fbtext" style="min-height:120px" maxlength="500">${esc(j.feedbackText)}</textarea>
+    <div class="small" style="margin:6px 0;color:#6b21a8">客戶自己填的反饋表會自動出現，不用在這裡填。這裡只給你記錄客戶電話或當面說的話。</div><label>客戶說了什麼</label><textarea name="fbtext" style="min-height:120px" maxlength="500">${esc(j.feedbackText)}</textarea>
     <div style="height:14px"></div><button class="btn pri full" data-a="saveFb" data-id="${j.id}" data-ld="${leader?1:0}">儲存反饋</button></form>`); }
 
 /* ---------------- 動作 ---------------- */
