@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>MSJ Spotless Solution – Feedback</title>
+<style>
+:root{--navy:#0b2545;--teal:#13a89e;--bg:#f3f5f9;--line:#e3e7ee;--txt:#1b2333;--sub:#5b667a;--gold:#f5a623}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+header{background:var(--navy);color:#fff;padding:22px 20px 26px;text-align:center}
+header h1{margin:0;font-size:22px;letter-spacing:.2px}
+header p{margin:4px 0 0;color:#b9c4d6;font-size:14px}
+main{max-width:520px;margin:-14px auto 0;padding:0 14px 40px}
+.card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(11,37,69,.08);margin-bottom:12px}
+h2{font-size:19px;margin:0 0 4px}
+.sub{color:var(--sub);font-size:14px}
+.stars{display:flex;justify-content:space-between;gap:6px;margin:14px 0 4px}
+.stars button{flex:1;font-size:34px;line-height:1;padding:10px 0;border:2px solid var(--line);border-radius:14px;background:#fff;color:#cfd5df;cursor:pointer}
+.stars button.on{color:var(--gold);border-color:#f8d48f;background:#fffaf0}
+.rlabel{text-align:center;color:var(--sub);font-size:14px;min-height:21px}
+.areas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.area input{position:absolute;opacity:0;width:1px;height:1px}
+.area span{display:flex;align-items:center;justify-content:center;min-height:48px;border:2px solid var(--line);border-radius:12px;font-weight:600;color:var(--sub);background:#fff;text-align:center;padding:8px}
+.area input:checked + span{border-color:#e11d48;background:#fff1f2;color:#9f1239}
+.area input:checked + span::before{content:"✗ ";margin-right:4px}
+.area input:focus-visible + span{outline:3px solid #9ad8d2}
+textarea{width:100%;min-height:110px;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;font-family:inherit;font-size:16px;line-height:1.4;resize:vertical}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--navy);color:#fff;font-size:17px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;line-height:52px}
+.btn:disabled{opacity:.5}
+.btn.g{background:#fff;color:var(--navy);border:2px solid var(--navy);line-height:48px;margin-top:10px}
+.center{text-align:center}
+.big{font-size:44px;margin:4px 0}
+.err{color:#9f1239;font-size:14px;margin-top:8px;min-height:20px}
+footer{text-align:center;color:var(--sub);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<header><h1>MSJ Spotless Solution</h1><p>Trust. Connect. Clean.</p></header>
+<main id="app"><div class="card center"><div class="sub">Loading…</div></div></main>
+<footer>MSJ Spotless Solution Pty Ltd · Epping NSW</footer>
+
+<script type="module">
+{
+const CONFIG = {
+  apiKey: "AIzaSyB_AaWYwTJFzar0Xaw5G5Jbl-WvNNZ5SjY",
+  authDomain: "msj---schedules.firebaseapp.com",
+  projectId: "msj---schedules",
+  appId: "1:1019475147132:web:6d8a2b600fae4cfdf54cf9"
+};
+const AREAS = [["kitchen","Kitchen"],["bathroom","Bathroom"],["toilet","Toilet"],["floors","Floors"],["carpet","Carpet"],["bedrooms","Bedrooms"],["living","Living area"],["windows","Windows"],["oven","Oven"],["fridge","Fridge"],["balcony","Balcony"],["walls","Walls"]];
+const LABELS = ["", "Very poor", "Poor", "Okay", "Good", "Excellent!"];
+const app = document.getElementById("app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t = (new URLSearchParams(location.search).get("t") || "").trim();
+const doneKey = "msjfb_" + t;
+let stored = false; try { stored = localStorage.getItem(doneKey) === "1"; } catch(e){}
+
+const msg = (title, text, extra="") => { app.innerHTML = `<div class="card center"><div class="big">${title}</div><div class="sub">${text}</div>${extra}</div>`; };
+const thanks = (rating, reviewUrl) => {
+  const showReview = rating >= 4 && /^https:\/\/[^\s<>"]+$/.test(reviewUrl || "");
+  msg("🙏", "Thank you! Your feedback goes straight to our team and helps us get better every visit.",
+    showReview ? `<div style="height:16px"></div><div class="sub" style="margin-bottom:10px">Glad you're happy! Would you mind sharing it on Google? It really helps our family business.</div><a class="btn" href="${esc(reviewUrl)}" rel="noopener">⭐ Leave a Google review</a>` : "");
+};
+
+async function main(){
+  if(!/^[A-Za-z0-9]{12,64}$/.test(t)) return msg("🔗", "This feedback link isn't valid. Please use the link from our text message.");
+  if(stored) return msg("🙏", "Thanks — we've already received your feedback.");
+  let fb, db;
+  try {
+    const [{initializeApp}, fs] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js")]);
+    db = fs.getFirestore(initializeApp(CONFIG)); fb = fs;
+  } catch(e){ return msg("📶", "We couldn't load the form. Please check your connection and try again."); }
+  let info;
+  try { const snap = await fb.getDoc(fb.doc(db, "fbTokens", t)); if(!snap.exists()) return msg("🔗", "This feedback link isn't valid or has expired."); info = snap.data(); }
+  catch(e){ return msg("📶", "We couldn't load the form. Please try again in a moment."); }
+
+  let rating = 0;
+  const d = info.date ? new Date(info.date + "T00:00:00") : null;
+  const when = d && !isNaN(d) ? d.toLocaleDateString("en-AU", {weekday:"long", day:"numeric", month:"long"}) : "";
+  app.innerHTML = `
+    <div class="card">
+      <h2>Hi ${esc(info.firstName || "there")}, how did we go?</h2>
+      <div class="sub">${esc(info.service || "Your clean")}${when ? " · " + esc(when) : ""}</div>
+      <div class="stars" role="radiogroup" aria-label="Rating">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} star${n>1?"s":""}">★</button>`).join("")}</div>
+      <div class="rlabel" id="rl">Tap a star</div>
+    </div>
+    <div class="card">
+      <h2 style="font-size:17px">Anything we could do better?</h2>
+      <div class="sub">Optional — tap any area that wasn't up to standard.</div>
+      <div class="areas">${AREAS.map(([k,l])=>`<label class="area"><input type="checkbox" value="${k}"><span>${l}</span></label>`).join("")}</div>
+      <textarea id="cm" maxlength="1000" placeholder="Any comments? (optional)"></textarea>
+    </div>
+    <button class="btn" id="go" disabled>Send feedback</button>
+    <div class="err" id="err"></div>`;
+  const stars = [...app.querySelectorAll(".stars button")];
+  stars.forEach(b => b.addEventListener("click", () => { rating = Number(b.dataset.n);
+    stars.forEach(x => x.classList.toggle("on", Number(x.dataset.n) <= rating));
+    document.getElementById("rl").textContent = LABELS[rating]; document.getElementById("go").disabled = false; }));
+  document.getElementById("go").addEventListener("click", async e => {
+    const btn = e.currentTarget; if(!rating) return;
+    btn.disabled = true; btn.textContent = "Sending…"; document.getElementById("err").textContent = "";
+    const areas = [...app.querySelectorAll(".area input:checked")].map(x => x.value).slice(0, 12);
+    const comment = document.getElementById("cm").value.trim().slice(0, 1000);
+    try {
+      await fb.setDoc(fb.doc(db, "fbResponses", t), {rating, areas, comment, createdAt: fb.serverTimestamp()});
+      try { localStorage.setItem(doneKey, "1"); } catch(_){}
+      thanks(rating, info.reviewUrl);
+    } catch(err){
+      if(err && err.code === "permission-denied"){ try { localStorage.setItem(doneKey, "1"); } catch(_){} return msg("🙏", "Thanks — we've already received your feedback for this visit."); }
+      btn.disabled = false; btn.textContent = "Send feedback";
+      document.getElementById("err").textContent = "Couldn't send — please check your connection and try again.";
+    }
+  });
+}
+main();
+}
+</script>
+</body>
+</html>
