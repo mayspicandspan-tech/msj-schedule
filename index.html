@@ -184,7 +184,7 @@ const fbLink = j => j.fbToken ? location.origin + location.pathname.replace(/[^/
 const newToken = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join(""); };
 const isFirstVisit = j => !S.jobs.some(x => x.clientId===j.clientId && x.id!==j.id && x.status==="done" && x.date < j.date);
 const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], feedback:["⭐ 請客戶填反饋表","smsFeedback"], review:["🌟 請新客戶留 Google 評論","smsReview"], review_eol:["🌟 退租客戶 Google 評論","smsReviewEol"], review_commercial:["🌟 商業客戶 Google 評論","smsReviewCommercial"], review_strata:["🌟 Strata 客戶 Google 評論","smsReviewStrata"], invoice:["📱 簡訊傳發票","smsInvoice"], late:["傳遲到簡訊","smsLate"], late_soft:["傳遲到簡訊","smsLateSoft"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
-const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US, feedback:DEFAULT_SMS_FEEDBACK, review:DEFAULT_SMS_REVIEW, review_eol:DEFAULT_SMS_REVIEW_EOL, review_commercial:DEFAULT_SMS_REVIEW_COMMERCIAL, review_strata:DEFAULT_SMS_REVIEW_STRATA})[k];
+const tplOf = k => (k==="feedback" && !(S.settings.smsFeedback||"").includes("{link}") ? "" : S.settings[SMS_KINDS[k][1]]) || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US, feedback:DEFAULT_SMS_FEEDBACK, review:DEFAULT_SMS_REVIEW, review_eol:DEFAULT_SMS_REVIEW_EOL, review_commercial:DEFAULT_SMS_REVIEW_COMMERCIAL, review_strata:DEFAULT_SMS_REVIEW_STRATA})[k];
 const isCancelled = j => j.status==="cancelled";
 const isQuoteClient = c => c?.status==="quote";
 const isQuoteJob = j => j.serviceType==="quote" || !!j.quote;
@@ -877,7 +877,7 @@ const gstSplit = (amt, mode) => { const a = r2(amt);
 const jobAmt = j => j.invoice ? invAmounts(j.invoice) : isCash(j) ? (p => ({ex:p, gst:0, total:p}))(r2(Number(j.price)||0)) : gstSplit(Number(j.price)||0, j.priceMode==="inc" ? "inc" : "ex");
 const sumAmt = list => list.reduce((a,j) => { const x = jobAmt(j); return {ex:r2(a.ex+x.ex), gst:r2(a.gst+x.gst), total:r2(a.total+x.total)}; }, {ex:0,gst:0,total:0});
 const invAmounts = inv => { const total = r2(inv.total); const gst = inv.gst ?? r2(total/11); return {total, gst, ex: inv.ex ?? r2(total-gst)}; };
-const dmy = s => { if(!s) return ""; const [y,m,d] = s.split("-"); return `${d}/${m}/${y}`; };
+const dmy = s => { if(!s) return ""; const [y,m,d] = String(s).split("-"); return esc(`${d}/${m}/${y}`); };
 function invoiceForm(j){
   const c = S.clients.find(x=>x.id===j.clientId) || {};
   const inv = j.invoice || {};
@@ -1045,7 +1045,7 @@ function crewJobDoc(j){
     payMethod: isCash(j) ? "cash" : "", cashCollected: !!j.cashCollected, cashDeferred: !!j.cashDeferred,
     cashOwed: cashOwed(j).total, cashOwedDates: cashOwed(j).list.map(x=>x.date).sort().join(","),
     feedbackRating: Number(j.feedbackRating)||0, feedbackText: j.feedbackText||"", feedbackSmsAt: j.feedbackSmsAt||"",
-    fbSms: buildSms(j, j.date, j.time, "feedback")};
+    fbSms: ""};
 }
 function settlePrevCash(){
   S.jobs.filter(j => j.cashPrevCollected && j.cashCollected).forEach(j => cashOwed(j).list.forEach(x =>
@@ -1152,7 +1152,7 @@ function cancelForm(j){
 }
 function buildSms(j, date, time, kind="confirm", extra={}){
   let tpl = tplOf(kind);
-  if(kind==="feedback" && j.fbToken && !tpl.includes("{link}")) tpl += " {link}";
+  if(kind==="feedback"){ tpl = tpl.replaceAll("{review}", "").replaceAll("{reviewurl}", ""); if(j.fbToken && !tpl.includes("{link}")) tpl += " {link}"; }
   if(kind.startsWith("review") && !tpl.includes("{reviewurl}")) tpl += " {reviewurl}";
   const c = S.clients.find(x => x.id===j.clientId);
   return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svcEn(j))
@@ -1280,7 +1280,7 @@ const A = {
     let kind = el?.dataset.kind || (REVIEW_TYPES[j.serviceType] ? reviewKindOf(j) : isFirstVisit(j) ? "review" : "feedback");
     if(kind.startsWith("review") && !/^https:\/\//.test(S.settings.reviewUrl||"")){ toast("還沒設定 Google 評論連結（設定 → 簡訊範本），先改用反饋表"); kind = "feedback"; }
     if(kind==="feedback" && !j.fbToken){ const t = newToken();
-      const ok = await run(async () => { await api.set("fbTokens", t, {jobId:j.id, firstName:(j.clientName||"").split(/[\s(]/)[0].slice(0,40), date:j.date, service:svcEn(j).slice(0,80), reviewUrl: /^https:\/\/[^\s<>"]+$/.test(S.settings.reviewUrl||"") ? S.settings.reviewUrl : ""}); await api.update("jobs", j.id, {fbToken:t}); });
+      const ok = await run(async () => { await api.set("fbTokens", t, {firstName:(j.clientName||"").split(/[\s(]/)[0].slice(0,40), date:j.date, service:svcEn(j).slice(0,80), reviewUrl: /^https:\/\/[^\s<>"]+$/.test(S.settings.reviewUrl||"") ? S.settings.reviewUrl : ""}); await api.update("jobs", j.id, {fbToken:t}); });
       if(!ok) return; j = {...j, fbToken:t}; }
     smsForm(j, kind); },
   saveFb: async (id, el) => { const leader = el.dataset.ld==="1";
