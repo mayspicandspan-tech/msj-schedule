@@ -37,7 +37,8 @@ nav .dot{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);co
 .btn.full{width:100%;padding:12px;font-size:16px}
 .job.done{opacity:.55}
 .tag{font-size:12px;padding:2px 8px;border-radius:9px;background:#eef1f6;color:var(--sub);white-space:nowrap}
-.tag.ok{background:#e2f5ea;color:var(--ok)}.tag.red{background:#fde7e7;color:var(--red)}.tag.teal{background:#e0f5f3;color:#0c7a72}
+.tag.ok{background:#e2f5ea;color:var(--ok)}.tag.red{background:#fde7e7;color:var(--red)}.tag.teal{background:#e0f5f3;color:#0c7a72}.tag.quote{background:#fde8c8;color:#9a4a00;font-weight:600}
+.card.quote{border-left:5px solid #f59e0b;background:#fffaf1}
 .crewH{display:flex;align-items:center;gap:8px;margin:16px 4px 8px;font-weight:700}
 .crewH i{width:10px;height:10px;border-radius:5px;display:inline-block}
 .crewH span{font-weight:400;color:var(--sub);font-size:13px}
@@ -136,6 +137,7 @@ const SERVICES = [
   ["strata","Strata 公共區域","strata clean"],
   ["ndis","長照 / NDIS","aged care / NDIS clean"],
   ["carpet","地毯清洗","carpet clean"],
+  ["quote","💬 報價／看房","quote inspection"],
   ["other","其他","clean"]
 ];
 const SOURCES = ["","朋友推薦","Google","Facebook / IG","房仲 / Agency","Airtasker / Hipages","回頭客","其他"];
@@ -151,6 +153,8 @@ const DEFAULT_SMS_FEEDBACK = "Hi {name}, thank you for choosing MSJ Spotless Sol
 const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], feedback:["⭐ 請客戶反饋","smsFeedback"], invoice:["📱 簡訊傳發票","smsInvoice"], late:["傳遲到簡訊","smsLate"], late_soft:["傳遲到簡訊","smsLateSoft"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
 const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US, feedback:DEFAULT_SMS_FEEDBACK})[k];
 const isCancelled = j => j.status==="cancelled";
+const isQuoteClient = c => c?.status==="quote";
+const isQuoteJob = j => j.serviceType==="quote" || !!j.quote;
 const isCash = j => false;   // v4.1：現金功能已停用，所有工作一律外加 GST
 const cashOwed = j => { const l = S.jobs.filter(x => x.clientId===j.clientId && x.id!==j.id && isCash(x) && x.status==="done" && !x.cashCollected && x.date < j.date);
   return {list:l, total: sumAmt(l).total}; };
@@ -173,6 +177,13 @@ const zhDate = s => parse(s).toLocaleDateString("zh-TW", {month:"long", day:"num
 const enDate = s => parse(s).toLocaleDateString("en-AU", {weekday:"long", day:"numeric", month:"long"});
 const time12 = t => { if(!t) return ""; let [h,m] = t.split(":").map(Number); const ap = h>=12?"pm":"am"; h = h%12||12; return `${h}:${pad(m)}${ap}`; };
 const svc = k => SERVICES.find(s => s[0]===k) || SERVICES[SERVICES.length-1];
+// 附加服務（可勾選，跟主要服務一起做）
+const ADDONS = [["carpet","地毯清洗","carpet clean","Carpet cleaning"]];
+const addonsOf = x => (Array.isArray(x?.addons) ? x.addons : []).filter(a => ADDONS.some(d=>d[0]===a) && a!==x.serviceType);
+const svcZh = x => [svc(x.serviceType)[1], ...addonsOf(x).map(a=>ADDONS.find(d=>d[0]===a)[1])].join(" ＋ ");
+const svcEn = x => [svc(x.serviceType)[2], ...addonsOf(x).map(a=>ADDONS.find(d=>d[0]===a)[2])].join(" + ");
+const addonBoxes = x => `<div style="margin-top:6px">${ADDONS.map(d=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-weight:500"><input type="checkbox" name="addon_${d[0]}" style="width:auto" ${addonsOf({...x, serviceType:""}).includes(d[0])?"checked":""}> ＋ 加${d[1]}</label>`).join("")}</div>`;
+const addonVals = () => ADDONS.map(d=>d[0]).filter(k => $("#f").elements["addon_"+k]?.checked);
 const telNum = p => String(p||"").replace(/[^\d+]/g,"");
 const smsHref = (phone, msg) => `sms:${telNum(phone)}${isIOS?"&":"?"}body=${encodeURIComponent(msg)}`;
 const mapUrl = a => "https://maps.apple.com/?daddr=" + encodeURIComponent(a||"");
@@ -297,7 +308,7 @@ function subscribe(){
 /* ---------------- 定期提醒邏輯 ---------------- */
 function dueList(){
   const t = todayStr(), horizon = addDays(t, REMIND_DAYS_AHEAD);
-  return S.clients.filter(c => c.recurring && c.freqDays > 0).map(c => {
+  return S.clients.filter(c => c.recurring && c.freqDays > 0 && !isQuoteClient(c)).map(c => {
     const js = S.jobs.filter(j => j.clientId === c.id && !isCancelled(j));
     if(js.some(j => j.date >= t)) return null;          // 已經排了未來的工作
     let last = c.lastServiceDate || "";
@@ -328,7 +339,7 @@ function render(){
   if(S.tab==="settings") body = settingsView();
   if(S.tab==="report") body = reportView();
   const fab = S.tab==="today" ? `<button class="fab" data-a="newJob">＋ 新增工作</button>` :
-              S.tab==="clients" ? `<button class="fab" data-a="newClient">＋ 新增客戶</button>` :
+              S.tab==="clients" ? (S.cf==="quote" ? `<button class="fab" style="background:#f59e0b" data-a="newQuote">＋ 新增報價客戶</button>` : `<button class="fab" data-a="newClient">＋ 新增客戶</button>`) :
               S.tab==="settings" ? `<button class="fab" data-a="newCrew">＋ 新增小組</button>` : "";
   const tab = (k, icon, label, dot) => `<button class="${S.tab===k?"on":""}" data-a="tab" data-id="${k}"><b>${icon}</b>${label}${dot?`<span class="dot">${dot}</span>`:""}</button>`;
   app.innerHTML = `
@@ -395,7 +406,7 @@ function jobCard(j){
   const c = S.clients.find(x => x.id===j.clientId) || {};
   if(isCancelled(j)) return `<div class="card job done" style="opacity:.75">
     <div class="row"><div class="time" style="text-decoration:line-through">${esc(time12(j.time))||"--"}</div>
-      <div class="grow"><div class="name" style="text-decoration:line-through">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}</div></div>
+      <div class="grow"><div class="name" style="text-decoration:line-through">${esc(j.clientName)}</div><div class="sub">${esc(svcZh(j))}</div></div>
       <span class="tag red">已取消（${j.cancelBy==="us"?"我們":"客戶"}）</span></div>
     ${j.cancelReason?`<div class="access">原因：${esc(j.cancelReason)}</div>`:""}
     <div class="btns">
@@ -406,10 +417,10 @@ function jobCard(j){
     </div></div>`;
   const notes = [c.notes, j.notes].filter(Boolean);
   const done = j.status==="done";
-  return `<div class="card job ${done?"done":""}">
+  return `<div class="card job ${done?"done":""} ${isQuoteJob(j)?"quote":""}">
     <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
-      <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}</div></div>
-      ${done?`<span class="tag ok">已完成</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
+      <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svcZh(j))}</div></div>
+      ${done?`<span class="tag ok">已完成</span>`:isQuoteJob(j)?`<span class="tag quote">💬 報價</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
     ${j.rescheduledFrom?`<div class="small" style="margin-top:4px">🔁 由 ${esc(zhDate(j.rescheduledFrom.slice(0,10)))} 改期過來</div>`:""}
     ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
     ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
@@ -435,18 +446,22 @@ function jobCard(j){
 
 function clientsView(){
   const q = S.q.toLowerCase();
-  const list = S.clients.filter(c => !q || [c.name,c.address,c.phone].join(" ").toLowerCase().includes(q));
+  const nQ = S.clients.filter(isQuoteClient).length, f = S.cf || "all";
+  const list = S.clients.filter(c => (f==="all" || (f==="quote") === isQuoteClient(c)) && (!q || [c.name,c.address,c.phone].join(" ").toLowerCase().includes(q)))
+    .sort((a,b) => (isQuoteClient(b)?1:0) - (isQuoteClient(a)?1:0));
+  const chip = (k,l) => `<button class="btn ${f===k?"pri":""}" ${k==="quote"&&f!==k?'style="color:#9a4a00;border-color:#f5c98a"':""} data-a="cf" data-id="${k}">${l}</button>`;
   return `<input class="search" placeholder="搜尋姓名 / 地址 / 電話" value="${esc(S.q)}" data-input="q">
-    <div class="small" style="margin:0 4px 8px">共 ${S.clients.length} 位客戶</div>
-    ${list.map(c => `<div class="card">
-      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(svc(c.serviceType)[1])}</div></div>
-        ${c.recurring?`<span class="tag teal">定期 · ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
+    <div class="btns" style="margin:0 0 8px">${chip("all",`全部 ${S.clients.length}`)}${chip("client",`✅ 正式 ${S.clients.length-nQ}`)}${chip("quote",`💬 報價中 ${nQ}`)}</div>
+    ${list.map(c => `<div class="card ${isQuoteClient(c)?"quote":""}">
+      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(svcZh(c))}${isQuoteClient(c)&&c.createdAt?" · "+esc(zhDate(tsYmd(c.createdAt)))+" 詢價":""}</div></div>
+        ${isQuoteClient(c)?`<span class="tag quote">💬 報價中</span>`:c.recurring?`<span class="tag teal">定期 · ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
       ${c.address?`<div class="addr">📍 ${esc(c.address)}</div>`:""}
       ${c.phone?`<div class="access">📞 ${esc(c.phone)}</div>`:""}
       ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
       ${c.notes?`<div class="note">⚠️ ${esc(c.notes)}</div>`:""}
       <div class="btns">
-        <button class="btn pri" data-a="jobForClient" data-id="${c.id}">排班</button>
+        <button class="btn pri" data-a="jobForClient" data-id="${c.id}">${isQuoteClient(c)?"排看房":"排班"}</button>
+        ${isQuoteClient(c)?`<button class="btn" style="color:#166534;border-color:#a7dbb8" data-a="convertClient" data-id="${c.id}">🎉 成交</button>`:""}
         ${c.phone?`<a class="btn" href="tel:${telNum(c.phone)}">致電</a>`:""}
         <button class="btn ghost" data-a="editClient" data-id="${c.id}">編輯</button>
       </div></div>`).join("") || `<div class="empty">沒有符合的客戶</div>`}`;
@@ -461,7 +476,7 @@ function remindView(due){
     const diff = daysBetween(t, next);
     const label = overdue ? `已過期 ${-diff} 天` : diff===0 ? "今天到期" : `${diff} 天後到期`;
     return `<div class="card">
-      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(freqLabel(c.freqDays))} · ${esc(svc(c.serviceType)[1])}</div></div>
+      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(freqLabel(c.freqDays))} · ${esc(svcZh(c))}</div></div>
         <span class="tag ${overdue?"red":"teal"}">${label}</span></div>
       <div class="access">上次清潔：${last?zhDate(last):"（無紀錄）"}　應清潔：${zhDate(next)}</div>
       ${crewOf(crewId)?`<div class="sub">上次小組：${esc(crewOf(crewId).name)}</div>`:""}
@@ -509,7 +524,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v4.4</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v4.6</div>`;
 }
 
 
@@ -539,14 +554,14 @@ function firstServed(){ // 每位客戶第一次「完成」工作的日期
 }
 function kpiView(from, to){
   const len = daysBetween(from, to) + 1, pFrom = addDays(from, -len), pTo = addDays(from, -1);
-  const added = (a,b) => S.clients.filter(c => { const d = tsYmd(c.createdAt); return d>=a && d<=b; });
+  const added = (a,b) => S.clients.filter(c => { if(isQuoteClient(c)) return false; const d = tsYmd(c.convertedAt || c.createdAt); return d>=a && d<=b; });
   const nNew = added(from,to), nPrev = added(pFrom,pTo);
   const fs = firstServed(), firstNow = Object.values(fs).filter(d => d>=from && d<=to).length;
   const done = S.jobs.filter(j => j.status==="done" && j.date>=from && j.date<=to);
   const donePrev = S.jobs.filter(j => j.status==="done" && j.date>=pFrom && j.date<=pTo);
   const rev = sumAmt(done).total, revPrev = sumAmt(donePrev).total;
   const priced = done.filter(j=>j.price).length;
-  const recurring = S.clients.filter(c=>c.recurring).length;
+  const recurring = S.clients.filter(c=>c.recurring && !isQuoteClient(c)).length;
   const delta = (a,b) => { if(!b) return a? `<span style="color:var(--ok)">▲ 新增</span>` : `<span class="small">—</span>`;
     const p = Math.round((a-b)/b*100); return p>=0 ? `<span style="color:var(--ok)">▲ ${p}%</span>` : `<span style="color:var(--red)">▼ ${-p}%</span>`; };
   const tile = (label, val, sub) => `<div class="card" style="flex:1;min-width:44%;margin:0"><div class="small">${label}</div><div style="font-size:24px;font-weight:700;color:var(--navy)">${val}</div><div class="small">${sub}</div></div>`;
@@ -563,12 +578,14 @@ function kpiView(from, to){
       ${tile("新客戶", nNew.length, `${delta(nNew.length, nPrev.length)} · 前期 ${nPrev.length}`)}
       ${tile("首次服務", firstNow, "第一次完成清潔的客戶")}
       ${tile("完成工作", done.length, `${delta(done.length, donePrev.length)} · 前期 ${donePrev.length}`)}
-      ${tile("客戶總數", S.clients.length, `定期 ${recurring} · 一次性 ${S.clients.length-recurring}`)}
+      ${tile("客戶總數", S.clients.filter(c=>!isQuoteClient(c)).length, `定期 ${recurring} · 一次性 ${S.clients.filter(c=>!isQuoteClient(c)).length-recurring}`)}
+      ${(() => { const qs = S.clients.filter(isQuoteClient).length, won = S.clients.filter(c => c.convertedAt && tsYmd(c.convertedAt)>=from && tsYmd(c.convertedAt)<=to).length;
+        return tile("💬 報價中", qs, `這段期間成交 ${won} 位`); })()}
       ${(() => { const cx = S.jobs.filter(j => isCancelled(j) && j.date>=from && j.date<=to); const a = cx.filter(j=>j.cancelBy!=="us").length;
         return tile("取消", cx.length, `客戶取消 ${a} · 我們取消 ${cx.length-a}`); })()}
     </div>
     ${nNew.length ? `<div class="card" style="margin-top:10px"><div class="name" style="margin-bottom:4px">這段期間的新客戶（${nNew.length}）</div>
-      ${nNew.sort((a,b)=>tsYmd(b.createdAt).localeCompare(tsYmd(a.createdAt))).map(c => `<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><div class="grow"><div>${esc(c.name)}</div><div class="small">${zhDate(tsYmd(c.createdAt))} · ${esc(svc(c.serviceType)[1])}${c.source?" · "+esc(c.source):""}</div></div>${c.recurring?`<span class="tag teal">定期</span>`:`<span class="tag">一次性</span>`}</div>`).join("")}</div>` : ""}
+      ${nNew.sort((a,b)=>tsYmd(b.createdAt).localeCompare(tsYmd(a.createdAt))).map(c => `<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><div class="grow"><div>${esc(c.name)}</div><div class="small">${zhDate(tsYmd(c.createdAt))} · ${esc(svcZh(c))}${c.source?" · "+esc(c.source):""}</div></div>${c.recurring?`<span class="tag teal">定期</span>`:`<span class="tag">一次性</span>`}</div>`).join("")}</div>` : ""}
     ${srcHtml ? `<div class="card"><div class="name" style="margin-bottom:4px">這段期間新客戶來源</div>${srcHtml}</div>` : ""}
     ${(() => { const by = (key, list) => { const m = {}; list.forEach(c => { const k = (c[key]||"").trim(); if(k) m[k] = (m[k]||0)+1; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]); };
       const bar = (rows) => { const mx = Math.max(1, ...rows.map(r=>r[1])); return rows.map(([k,n]) => `<div class="row" style="padding:3px 0"><div style="width:42%" class="small">${esc(k)}</div><div class="grow"><div style="height:12px;border-radius:6px;background:var(--teal);width:${Math.max(n/mx*100,6)}%"></div></div><div style="width:28px;text-align:right;font-weight:600">${n}</div></div>`).join(""); };
@@ -591,7 +608,7 @@ function reportView(){
   done.forEach(j => {
     if(j.date!==lastD){ rows += `<div class="small" style="margin:12px 4px 6px;font-weight:600">${zhDate(j.date)}</div>`; lastD = j.date; }
     rows += `<div class="card" style="padding:10px 12px"><div class="row"><div class="grow"><div class="name">${esc(j.clientName)}</div>
-      <div class="sub">${esc(time12(j.time))} · ${esc(svc(j.serviceType)[1])} · ${esc(crewOf(j.crewId)?.name||"未分配")}</div></div>
+      <div class="sub">${esc(time12(j.time))} · ${esc(svcZh(j))} · ${esc(crewOf(j.crewId)?.name||"未分配")}</div></div>
       <button class="btn ghost" data-a="editJob" data-id="${j.id}">改</button>
       <button class="btn ${j.invoice?"ghost":""}" data-a="invoiceJob" data-id="${j.id}">🧾${j.invoice?"#"+esc(j.invoice.no):""}</button></div></div>`;
   });
@@ -614,7 +631,7 @@ function exportCsv(){
   const done = rpJobs(), [from,to] = rpRange();
   const q = csvCell;
   const lines = [["Date","Time","Client","Address","Service","Crew","Invoice No"].map(q).join(",")];
-  done.forEach(j => { lines.push([j.date, j.time, j.clientName, j.address, svc(j.serviceType)[2], crewOf(j.crewId)?.name||"", j.invoice?.no||""].map(q).join(",")); });
+  done.forEach(j => { lines.push([j.date, j.time, j.clientName, j.address, svcEn(j), crewOf(j.crewId)?.name||"", j.invoice?.no||""].map(q).join(",")); });
   saveFile(`MSJ_completed_${from}_to_${to}.csv`, "﻿"+lines.join("\n"), "text/csv");
 }
 // iPhone：優先用分享選單（可存到「檔案」）；不支援時改用下載
@@ -640,7 +657,7 @@ async function backupAll(){
 function backupClientsCsv(){
   const q = csvCell;
   const lines = [["Name","Phone","Address","Service","Type","Frequency (days)","Last service","Source","Referred by","Access","Notes"].map(q).join(",")];
-  S.clients.forEach(c => lines.push([c.name,c.phone,c.address,svc(c.serviceType)[2],c.recurring?"Recurring":"One-off",c.freqDays||"",c.lastServiceDate||"",c.source||"",c.referredBy||"",c.accessInfo,c.notes].map(q).join(",")));
+  S.clients.forEach(c => lines.push([c.name,c.phone,c.address,svcEn(c),c.recurring?"Recurring":"One-off",c.freqDays||"",c.lastServiceDate||"",c.source||"",c.referredBy||"",c.accessInfo,c.notes].map(q).join(",")));
   saveFile(`MSJ_clients_${todayStr()}.csv`, "﻿"+lines.join("\n"), "text/csv");
 }
 
@@ -662,6 +679,7 @@ function jobForm(j = {}){
     <label>小組 *</label>
     <select name="crewId"><option value="">— 選擇小組 —</option>${S.crews.map(c=>opt(c.id,`${c.name}（${c.leader||""}）`,j.crewId)).join("")}</select>
     <label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],j.serviceType||"regular")).join("")}</select>
+    ${addonBoxes(j)}
     <label>地址</label><input name="address" value="${esc(j.address)}">
     <label>電話</label><input name="phone" type="tel" value="${esc(j.phone)}">
     <label>這次工作的注意事項（組員看得到）</label><textarea name="notes">${esc(j.notes)}</textarea>
@@ -677,10 +695,12 @@ function clientForm(c = {}){
   const fd = Number(c.freqDays)||14; const custom = !FREQS.some(f=>f[0]===fd);
   openSheet(`${sheetHead(isNew?"新增客戶":"編輯客戶")}
   <form id="f" onsubmit="return false">
+    <label>客戶狀態</label><select name="status">${opt("client","✅ 正式客戶",isQuoteClient(c)?"quote":"client")}${opt("quote","💬 報價中（還沒成交）",isQuoteClient(c)?"quote":"client")}</select>
     <label>姓名 / 公司 *</label><input name="name" value="${esc(c.name)}">
     <label>電話</label><input name="phone" type="tel" value="${esc(c.phone)}">
     <label>地址</label><input name="address" value="${esc(c.address)}">
     <label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],c.serviceType||"regular")).join("")}</select>
+    ${addonBoxes(c)}
     <label>類型</label><select name="recurring" data-change="toggleFreq">${opt("0","一次性",c.recurring?"1":"0")}${opt("1","定期",c.recurring?"1":"0")}</select>
     <div id="freqBox" style="display:${c.recurring?"block":"none"}">
       <div class="two"><div><label>頻率</label><select name="freq" data-change="toggleFreq">${FREQS.map(f=>opt(f[0],f[1],custom?"":fd)).join("")}${opt("custom","自訂天數",custom?"custom":"")}</select></div>
@@ -767,7 +787,7 @@ function invoiceForm(j){
       <div><label>開立日期</label><input name="date" type="date" value="${esc(inv.date||todayStr())}"></div></div>
     <label>TO（抬頭，公司或客戶名）</label><input name="to" value="${esc(inv.to ?? (c.billingName || j.clientName || ""))}">
     <label>地址</label><input name="addr" value="${esc(inv.addr ?? (j.address || ""))}">
-    <label>項目說明（英文，會印在發票上）</label><input name="desc" value="${esc(inv.desc ?? (INV_DESC[j.serviceType] || "Cleaning"))}">
+    <label>項目說明（英文，會印在發票上）</label><input name="desc" value="${esc(inv.desc ?? [(INV_DESC[j.serviceType] || "Cleaning"), ...addonsOf(j).map(a=>ADDONS.find(d=>d[0]===a)[3])].join(" + "))}">
     <label>金額怎麼算</label><select name="gstMode" data-change="invCalc">${opt("ex","未稅，外加 10% GST（預設）",mode)}${opt("inc","已含 GST 的總額",mode)}</select>
     <label id="amtLabel">${mode==="ex"?"未稅金額 $":"金額 $（含 GST）"}</label><input name="total" type="number" step="0.01" inputmode="decimal" value="${esc(amt)}" data-input="invCalc">
     <div class="note" id="invCalc" style="background:#eef4ff;color:#23407a"></div>
@@ -913,7 +933,7 @@ function scheduleCrewSync(){ clearTimeout(crewSyncT); crewSyncT = setTimeout(syn
 function crewJobDoc(j){
   const c = S.clients.find(x=>x.id===j.clientId) || {};
   return {date:j.date, time:j.time||"", crewId:j.crewId, crewName:crewOf(j.crewId)?.name||"", clientName:j.clientName||"",
-    address:j.address||"", phone:j.phone||"", serviceType:j.serviceType||"other", notes:j.notes||"", clientNotes:c.notes||"",
+    address:j.address||"", phone:j.phone||"", serviceType:j.serviceType||"other", addons:addonsOf(j), notes:j.notes||"", clientNotes:c.notes||"",
     accessInfo:c.accessInfo||"", recurring:c.recurring?freqLabel(c.freqDays):"", status:j.status||"scheduled",
     leaderNote:j.leaderNote||"", doneBy:j.doneBy||"",
     amount: isCash(j) && (j.price||j.invoice) ? jobAmt(j).total : "",
@@ -932,7 +952,7 @@ function syncCrewJobs(){
   const from = addDays(todayStr(),-1), to = addDays(todayStr(),21), want = {};
   S.jobs.forEach(j => { if(j.date>=from && j.date<=to && j.crewId && !isCancelled(j)) want[j.id] = crewJobDoc(j); });
   for(const [id,d] of Object.entries(want)){ const cur = S.crewMirror[id];
-    if(!cur || Object.keys(d).some(k => (cur[k] ?? "") !== d[k])) api.set("crewJobs", id, d).catch(()=>{}); }
+    if(!cur || Object.keys(d).some(k => JSON.stringify(cur[k] ?? "") !== JSON.stringify(d[k]))) api.set("crewJobs", id, d).catch(()=>{}); }
   for(const id of Object.keys(S.crewMirror)) if(!want[id]) api.remove("crewJobs", id).catch(()=>{});
 }
 // 隊長端
@@ -965,10 +985,10 @@ function leaderView(){
   const crewName = (S.ldJobs||[])[0]?.crewName || "我的小組";
   const nT = (S.ldJobs||[]).filter(j=>j.date===t).length, nM = (S.ldJobs||[]).filter(j=>j.date===tm).length;
   const card = j => { const done = j.status==="done"; const notes = [j.clientNotes, j.notes].filter(Boolean);
-    return `<div class="card job ${done?"done":""}">
+    return `<div class="card job ${done?"done":""} ${j.serviceType==="quote"?"quote":""}">
       <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
-        <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}</div></div>
-        ${done?`<span class="tag ok">已完成</span>`:j.recurring?`<span class="tag teal">🔁 ${esc(j.recurring)}</span>`:""}</div>
+        <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svcZh(j))}</div></div>
+        ${done?`<span class="tag ok">已完成</span>`:j.serviceType==="quote"?`<span class="tag quote">💬 報價</span>`:j.recurring?`<span class="tag teal">🔁 ${esc(j.recurring)}</span>`:""}</div>
       ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
       ${j.accessInfo?`<div class="access">🔑 ${esc(j.accessInfo)}</div>`:""}
       ${notes.length?`<div class="note">⚠️ 注意事項：${notes.map(esc).join("<br>")}</div>`:""}
@@ -980,9 +1000,9 @@ function leaderView(){
         ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">致電</a>`:""}
         ${!done&&j.phone?`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}">🚗 遲到</a>`:""}
         ${done?`<button class="btn" data-a="ldDone" data-id="${j.id}">取消完成</button>`
-          :j.phone?`<a class="btn pri" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldDone" data-id="${j.id}">完成 ✔ ＋ 傳反饋簡訊</a>`
+          :j.phone&&j.serviceType!=="quote"?`<a class="btn pri" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldDone" data-id="${j.id}">完成 ✔ ＋ 傳反饋簡訊</a>`
           :`<button class="btn pri" data-a="ldDone" data-id="${j.id}">完成 ✔</button>`}
-        ${done&&j.phone?`<a class="btn ${j.feedbackSmsAt?"ghost":""}" style="${j.feedbackSmsAt?"":"color:#b91c1c;border-color:#f5b5b5"}" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldFbSms" data-id="${j.id}">${j.feedbackSmsAt?"⭐ 反饋簡訊 ✓（再傳一次）":"⚠️ 反饋簡訊還沒傳"}</a>`:""}
+        ${done&&j.phone&&j.serviceType!=="quote"?`<a class="btn ${j.feedbackSmsAt?"ghost":""}" style="${j.feedbackSmsAt?"":"color:#b91c1c;border-color:#f5b5b5"}" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldFbSms" data-id="${j.id}">${j.feedbackSmsAt?"⭐ 反饋簡訊 ✓（再傳一次）":"⚠️ 反饋簡訊還沒傳"}</a>`:""}
         ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="ldFb" data-id="${j.id}">💬 記錄反饋</button>`:""}
         <button class="btn ghost" data-a="ldNote" data-id="${j.id}">📝 備註</button>
       </div></div>`; };
@@ -1028,7 +1048,7 @@ function cancelForm(j){
 function buildSms(j, date, time, kind="confirm", extra={}){
   const tpl = tplOf(kind);
   const c = S.clients.find(x => x.id===j.clientId);
-  return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svc(j.serviceType)[2])
+  return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svcEn(j))
             .replaceAll("{frequency}", c?.recurring ? freqEn(c.freqDays) : "")
             .replaceAll("{olddate}", j.oldDate ? enDate(j.oldDate) + (j.oldTime && j.oldTime!==time ? " " + time12(j.oldTime) : "") : "your original date")
             .replaceAll("{invno}", j.invoice?.no ?? "").replaceAll("{total}", j.invoice ? moneyD(j.invoice.total) : "")
@@ -1083,13 +1103,13 @@ const A = {
 
   newJob: () => jobForm({date:S.date}),
   editJob: id => jobForm(S.jobs.find(j=>j.id===id)),
-  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:S.date}); },
-  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:el.dataset.date, crewId:el.dataset.crew}); },
+  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:isQuoteClient(c)?"quote":c.serviceType, addons:c.addons||[], price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:S.date}); },
+  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, addons:c.addons||[], price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:el.dataset.date, crewId:el.dataset.crew}); },
   saveJob: async id => {
     const clientId = fval("clientId"), date = fval("date"), crewId = fval("crewId");
     if(!clientId) return toast("請選擇客戶"); if(!date) return toast("請選日期"); if(!crewId) return toast("請選小組");
     const c = S.clients.find(x=>x.id===clientId);
-    const data = {clientId, clientName:c?.name||"", date, time:fval("time"), crewId, serviceType:fval("serviceType"),
+    const data = {clientId, clientName:c?.name||"", date, time:fval("time"), crewId, serviceType:fval("serviceType"), addons: addonVals(),
                   address:fval("address"), phone:fval("phone"), notes:fval("notes")};
     const old = id ? S.jobs.find(j=>j.id===id) : null;
     const moved = old && (old.date!==data.date || (old.time||"")!==(data.time||"")) && !isCancelled(old) && old.status!=="done";
@@ -1234,14 +1254,19 @@ const A = {
   },
 
   newClient: () => clientForm({recurring:false}),
+  newQuote: () => clientForm({recurring:false, status:"quote", serviceType:"quote"}),
+  cf: id => { S.cf = id; render(); },
+  convertClient: async id => { if(!confirmDo("確定成交，轉成正式客戶？")) return;
+    await run(() => api.update("clients", id, {status:"client", convertedAt: new Date().toISOString()}), "🎉 已轉成正式客戶"); },
   editClient: id => clientForm(S.clients.find(c=>c.id===id)),
   saveClient: async id => {
     const name = fval("name"); if(!name) return toast("請輸入姓名");
     const recurring = fval("recurring")==="1";
     let freqDays = 0;
     if(recurring){ const fr = fval("freq"); freqDays = fr==="custom" ? Number(fval("customDays")) : Number(fr); if(!freqDays) return toast("請輸入頻率天數"); }
-    const data = {name, phone:fval("phone"), address:fval("address"), serviceType:fval("serviceType"), recurring, freqDays,
-                  lastServiceDate: recurring ? fval("lastServiceDate") : "", accessInfo:fval("accessInfo"), notes:fval("notes"), source:fval("source"), referredBy: fval("referredBy").trim().slice(0,60)};
+    const data = {name, phone:fval("phone"), address:fval("address"), serviceType:fval("serviceType"), addons: addonVals(), recurring, freqDays,
+                  lastServiceDate: recurring ? fval("lastServiceDate") : "", accessInfo:fval("accessInfo"), notes:fval("notes"), source:fval("source"), referredBy: fval("referredBy").trim().slice(0,60), status: fval("status")==="quote"?"quote":"client"};
+    { const prev = id ? S.clients.find(x=>x.id===id) : null; if(isQuoteClient(prev) && data.status==="client") data.convertedAt = new Date().toISOString(); }
     const old = id ? S.clients.find(c=>c.id===id) : null;
     let msg = "已儲存", changed = 0;
     const ok = await run(async () => {
@@ -1256,6 +1281,7 @@ const A = {
         if((j.phone||"") === (old?.phone||"") && j.phone !== data.phone) u.phone = data.phone;
         if((j.address||"") === (old?.address||"") && j.address !== data.address) u.address = data.address;
         if((j.payMethod||"transfer") === (old?.payMethod||"transfer") && (j.payMethod||"transfer") !== data.payMethod) u.payMethod = data.payMethod;
+        if(JSON.stringify(j.addons||[]) === JSON.stringify(old?.addons||[]) && JSON.stringify(j.addons||[]) !== JSON.stringify(data.addons)) u.addons = data.addons;
         if((j.priceMode||"ex") === (old?.priceMode||"ex") && (j.priceMode||"ex") !== data.priceMode) u.priceMode = data.priceMode;
         if(Object.keys(u).length){ await api.update("jobs", j.id, u); changed++; }
       }
@@ -1297,7 +1323,7 @@ const CHANGE = {
   rpTo: el => { S.rpTo = el.value; render(); },
   pickClient: () => {
     const c = S.clients.find(x=>x.id===fval("clientId")); if(!c) return;
-    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular";
+    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular"; ADDONS.forEach(d => { if(f["addon_"+d[0]]) f["addon_"+d[0]].checked = (c.addons||[]).includes(d[0]); });
   },
   toggleFreq: () => {
     $("#freqBox").style.display = fval("recurring")==="1" ? "block" : "none";
