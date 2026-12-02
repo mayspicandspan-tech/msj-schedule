@@ -47,6 +47,20 @@ nav .dot{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);co
 .addon input:checked + span::before{content:"✓";font-weight:800}
 .addon input:focus-visible + span{outline:3px solid #9ad8d2}
 .crewH{display:flex;align-items:center;gap:8px;margin:16px 4px 8px;font-weight:700}
+.vtog{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 4px}
+.tl{overflow-x:auto;margin:8px -4px 0;padding:0 4px 8px;-webkit-overflow-scrolling:touch}
+.tlg{display:grid;position:relative}
+.tlh{position:sticky;top:0;z-index:2;background:var(--bg);font-weight:700;font-size:13px;padding:6px 6px 8px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlh i{width:9px;height:9px;border-radius:5px;flex:none}
+.tlt{position:relative;font-size:11px;color:var(--sub)}
+.tlt div{position:absolute;right:6px;transform:translateY(-50%)}
+.tlc{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,#fff 0,#fff calc(var(--ph) - 1px),#e9edf3 calc(var(--ph) - 1px),#e9edf3 var(--ph))}
+.tlb{position:absolute;left:4px;right:4px;border-radius:8px;padding:3px 6px;font-size:11.5px;line-height:1.2;overflow:hidden;cursor:pointer;border:1px solid rgba(0,0,0,.06);border-left-width:5px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.tlb b{display:block;font-size:12.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlb small{display:block;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlb.done{opacity:.55}.tlb.bad{outline:2px solid #e11d48;outline-offset:-1px}
+.tlnow{position:absolute;left:0;right:0;height:2px;background:#e11d48;z-index:1}
+.tlnow::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:4px;background:#e11d48}
 .crewH i{width:10px;height:10px;border-radius:5px;display:inline-block}
 .crewH span{font-weight:400;color:var(--sub);font-size:13px}
 .empty{color:var(--sub);font-size:14px;padding:10px 4px}
@@ -182,6 +196,12 @@ const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
 const zhDate = s => parse(s).toLocaleDateString("zh-TW", {month:"long", day:"numeric", weekday:"short"});
 const enDate = s => parse(s).toLocaleDateString("en-AU", {weekday:"long", day:"numeric", month:"long"});
+const DEFAULT_HRS = {regular:2, deep:4, eol:5, commercial:3, strata:2, ndis:2, carpet:2, quote:0.5, other:2};
+const durOf = j => Number(j.duration) > 0 ? Number(j.duration) : (DEFAULT_HRS[j.serviceType] ?? 2) + 0.5*addonsOf(j).length;
+const tMin = t => { if(!t) return null; const [h,m] = t.split(":").map(Number); return h*60 + (m||0); };
+const minT = m => `${pad(Math.floor(m/60)%24)}:${pad(Math.round(m%60))}`;
+const endTime = j => j.time ? minT(tMin(j.time) + durOf(j)*60) : "";
+const hrsLabel = h => { const hh = Math.floor(h), mm = Math.round((h-hh)*60); return [hh?`${hh} 小時`:"", mm?`${mm} 分鐘`:""].filter(Boolean).join(" ") || "0 分鐘"; };
 const time12 = t => { if(!t) return ""; let [h,m] = t.split(":").map(Number); const ap = h>=12?"pm":"am"; h = h%12||12; return `${h}:${pad(m)}${ap}`; };
 const svc = k => SERVICES.find(s => s[0]===k) || SERVICES[SERVICES.length-1];
 // 附加服務（可勾選，跟主要服務一起做）
@@ -305,7 +325,7 @@ function initDemo(){
 }
 
 /* ---------------- 狀態 ---------------- */
-const S = { user:null, role:null, tab:"today", date:todayStr(), crews:[], clients:[], jobs:[], settings:{}, q:"", loading:true, rp:"month", rpFrom:"", rpTo:"" };
+const S = { view: (()=>{ try { return localStorage.getItem("msjView")||"list"; } catch(e){ return "list"; } })(), user:null, role:null, tab:"today", date:todayStr(), crews:[], clients:[], jobs:[], settings:{}, q:"", loading:true, rp:"month", rpFrom:"", rpTo:"" };
 const num2 = n => (Number(n)||0).toLocaleString("en-AU",{minimumFractionDigits:2, maximumFractionDigits:2});
 const moneyD = n => "$" + num2(n);   // 發票、簡訊用（有 $）
 const money = n => num2(n);          // app 畫面用（不顯示 $）
@@ -400,7 +420,9 @@ function todayView(due){
       <button class="btn" data-a="shiftDate" data-id="7">下週 ›</button>
     </div>
     <div class="week">${week}</div>
-    ${d!==t?`<button class="btn full" data-a="pickDate" data-id="${t}">回到今天</button>`:""}`;
+    ${d!==t?`<button class="btn full" data-a="pickDate" data-id="${t}">回到今天</button>`:""}
+    <div class="vtog"><button class="btn ${S.view!=="timeline"?"pri":""}" data-a="setView" data-id="list">📋 清單</button><button class="btn ${S.view==="timeline"?"pri":""}" data-a="setView" data-id="timeline">🕒 時間軸</button></div>`;
+  if(S.view==="timeline") return html + timelineView(jobs.filter(j=>!isCancelled(j)), d===t);
   const groups = S.crews.map(c => ({c, list: jobs.filter(j=>j.crewId===c.id)}));
   const unassigned = jobs.filter(j => !crewOf(j.crewId));
   if(!S.crews.length) html += `<div class="empty">還沒有小組，請到「設定」新增。</div>`;
@@ -415,6 +437,40 @@ function todayView(due){
     html += `<div class="crewH"><i style="background:#9aa3b2"></i>未分配小組</div>` + unassigned.map(jobCard).join("");
   }
   return html;
+}
+
+function timelineView(jobs, isToday){
+  const PH = 46; // 每小時高度
+  const cols = S.crews.filter(c => jobs.some(j=>j.crewId===c.id));
+  const un = jobs.filter(j => !crewOf(j.crewId));
+  if(un.length) cols.push({id:"__none", name:"未分配"});
+  if(!cols.length) return `<div class="empty">這天沒有工作</div>`;
+  const timed = jobs.filter(j => j.time), noTime = jobs.filter(j => !j.time);
+  let h0 = 24, h1 = 0;
+  timed.forEach(j => { const a = tMin(j.time)/60, b = a + durOf(j); h0 = Math.min(h0, Math.floor(a)); h1 = Math.max(h1, Math.ceil(b)); });
+  if(!timed.length){ h0 = 8; h1 = 12; }
+  h1 = Math.min(Math.max(h1, h0+1), 24);
+  const H = (h1-h0)*PH, top = m => (m/60 - h0)*PH;
+  let warn = 0;
+  const colHtml = c => { const l = timed.filter(j => (c.id==="__none" ? !crewOf(j.crewId) : j.crewId===c.id)).sort((a,b)=>tMin(a.time)-tMin(b.time));
+    const bad = new Set(); for(let i=0;i<l.length;i++) for(let k=i+1;k<l.length;k++) if(tMin(l[k].time) < tMin(l[i].time)+durOf(l[i])*60){ bad.add(l[i].id); bad.add(l[k].id); }
+    warn += bad.size;
+    const laneEnd = [], lane = {}; l.forEach(j => { const a = tMin(j.time), e = a + durOf(j)*60; let k = laneEnd.findIndex(x => x <= a); if(k<0){ k = laneEnd.length; laneEnd.push(e); } else laneEnd[k] = e; lane[j.id] = k; });
+    const nL = Math.max(1, laneEnd.length);
+    const col = c.id==="__none" ? "#9aa3b2" : crewColor(c.id);
+    return `<div class="tlc" style="height:${H}px;--ph:${PH}px">${l.map((j,idx) => { const q = isQuoteJob(j), bc = q ? "#f59e0b" : col;
+        return `<div class="tlb ${j.status==="done"?"done":""} ${bad.has(j.id)?"bad":""}" data-a="editJob" data-id="${j.id}" style="left:calc(${lane[j.id]*100/nL}% + 3px);right:auto;width:calc(${100/nL}% - 6px);top:${top(tMin(j.time))+1}px;height:${Math.max(durOf(j)*PH-2, 24)}px;background:${q?"#fff4e0":bc+"1f"};border-left-color:${bc}">
+          <small style="color:${bc};font-weight:700"><span style="display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:${bc};color:#fff;text-align:center;margin-right:4px;font-size:11px">${idx+1}</span>${esc(time12(j.time))}–${esc(time12(endTime(j)))}${j.status==="done"?" ✓":""}${bad.has(j.id)?" ⚠️":""}</small><b>${esc(j.clientName)}</b><small>${esc(svcZh(j))}</small></div>`; }).join("")}
+      ${isToday ? (() => { const n = new Date(), m = n.getHours()*60+n.getMinutes(); return m>=h0*60 && m<=h1*60 ? `<div class="tlnow" style="top:${top(m)}px"></div>` : ""; })() : ""}</div>`; };
+  const body = cols.map(colHtml).join("");
+  const times = Array.from({length:h1-h0+1}, (_,i) => `<div style="top:${i*PH}px">${time12(minT((h0+i)*60)).replace(":00","")}</div>`).join("");
+  return `${warn?`<div class="banner" style="background:#fde7e7;border-color:#f5b5b5;color:#9f1239">⚠️ 有 ${warn} 個工作時間重疊（紅框），點一下可以改</div>`:""}
+    <div class="small" style="margin:6px 4px 0">點時間塊可以編輯 · 時長在「編輯工作 → 預計時長」調整</div>
+    <div class="tl"><div class="tlg" style="grid-template-columns:44px repeat(${cols.length}, minmax(${cols.length>2?130:0}px, 1fr))">
+      <div></div>${cols.map(c => `<div class="tlh"><i style="background:${c.id==="__none"?"#9aa3b2":crewColor(c.id)}"></i>${esc(c.name)}</div>`).join("")}
+      <div class="tlt" style="height:${H}px">${times}</div>${body}
+    </div></div>
+    ${noTime.length?`<div class="card" style="margin-top:10px"><div class="small">沒有填時間的工作</div>${noTime.map(j=>`<div class="row" style="padding:4px 0"><div class="grow">${esc(j.clientName)} · ${esc(crewOf(j.crewId)?.name||"未分配")}</div><button class="btn ghost" data-a="editJob" data-id="${j.id}">編輯</button></div>`).join("")}</div>`:""}`;
 }
 
 function jobCard(j){
@@ -433,7 +489,7 @@ function jobCard(j){
   const notes = [c.notes, j.notes].filter(Boolean);
   const done = j.status==="done";
   return `<div class="card job ${done?"done":""} ${isQuoteJob(j)?"quote":""}">
-    <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
+    <div class="row"><div class="time">${esc(time12(j.time))||"--"}${j.time?`<div class="small" style="font-weight:400">到 ${esc(time12(endTime(j)))}</div>`:""}</div>
       <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svcZh(j))}</div></div>
       ${done?`<span class="tag ok">已完成</span>`:isQuoteJob(j)?`<span class="tag quote">💬 報價</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">一次性</span>`}</div>
     ${j.rescheduledFrom?`<div class="small" style="margin-top:4px">🔁 由 ${esc(zhDate(j.rescheduledFrom.slice(0,10)))} 改期過來</div>`:""}
@@ -539,7 +595,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v4.8</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v4.9</div>`;
 }
 
 
@@ -691,6 +747,11 @@ function jobForm(j = {}){
     <select name="clientId" data-change="pickClient"><option value="">— 選擇客戶 —</option>${S.clients.map(c=>opt(c.id,c.name,j.clientId)).join("")}</select>
     <div class="two"><div><label>日期 *</label><input name="date" type="date" value="${esc(j.date||S.date)}"></div>
       <div><label>時間</label><input name="time" type="time" value="${esc(j.time||"09:00")}"></div></div>
+    ${(() => { const d = Number(j.duration)||0, hh = Math.floor(d), mm = Math.round((d-hh)*60);
+      return `<label>預計時長（兩格都不選 = 自動估）</label><div class="two">
+        <div><select name="durH"><option value="">— 小時 —</option>${Array.from({length:13},(_,i)=>opt(String(i), i+" 小時", d?String(hh):"")).join("")}</select></div>
+        <div><select name="durM"><option value="">— 分鐘 —</option>${[0,15,30,45].map(m=>opt(String(m), m+" 分鐘", d?String(mm):"")).join("")}</select></div></div>
+        <div class="small" style="margin-top:2px">自動估：${esc(hrsLabel(durOf({...j, duration:0})))}</div>`; })()}
     <label>小組 *</label>
     <select name="crewId"><option value="">— 選擇小組 —</option>${S.crews.map(c=>opt(c.id,`${c.name}（${c.leader||""}）`,j.crewId)).join("")}</select>
     <label>服務類型</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],j.serviceType||"regular")).join("")}</select>
@@ -948,7 +1009,7 @@ function scheduleCrewSync(){ clearTimeout(crewSyncT); crewSyncT = setTimeout(syn
 function crewJobDoc(j){
   const c = S.clients.find(x=>x.id===j.clientId) || {};
   return {date:j.date, time:j.time||"", crewId:j.crewId, crewName:crewOf(j.crewId)?.name||"", clientName:j.clientName||"",
-    address:j.address||"", phone:j.phone||"", serviceType:j.serviceType||"other", addons:addonsOf(j), notes:j.notes||"", clientNotes:c.notes||"",
+    address:j.address||"", phone:j.phone||"", serviceType:j.serviceType||"other", addons:addonsOf(j), duration:Number(j.duration)||0, notes:j.notes||"", clientNotes:c.notes||"",
     accessInfo:c.accessInfo||"", recurring:c.recurring?freqLabel(c.freqDays):"", status:j.status||"scheduled",
     leaderNote:j.leaderNote||"", doneBy:j.doneBy||"",
     amount: isCash(j) && (j.price||j.invoice) ? jobAmt(j).total : "",
@@ -999,9 +1060,10 @@ function leaderView(){
   const list = (S.ldJobs||[]).filter(j => j.date===day).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
   const crewName = (S.ldJobs||[])[0]?.crewName || "我的小組";
   const nT = (S.ldJobs||[]).filter(j=>j.date===t).length, nM = (S.ldJobs||[]).filter(j=>j.date===tm).length;
-  const card = j => { const done = j.status==="done"; const notes = [j.clientNotes, j.notes].filter(Boolean);
+  const card = (j, idx) => { const done = j.status==="done"; const notes = [j.clientNotes, j.notes].filter(Boolean);
     return `<div class="card job ${done?"done":""} ${j.serviceType==="quote"?"quote":""}">
-      <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
+      <div class="small" style="font-weight:700;color:var(--teal);margin-bottom:2px">第 ${idx+1} 家</div>
+      <div class="row"><div class="time">${esc(time12(j.time))||"--"}${j.time?`<div class="small" style="font-weight:400">到 ${esc(time12(endTime(j)))}</div>`:""}</div>
         <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svcZh(j))}</div></div>
         ${done?`<span class="tag ok">已完成</span>`:j.serviceType==="quote"?`<span class="tag quote">💬 報價</span>`:j.recurring?`<span class="tag teal">🔁 ${esc(j.recurring)}</span>`:""}</div>
       ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
@@ -1105,6 +1167,7 @@ const A = {
   backupAll, backupClientsCsv,
   exportCsv,
   pickDate: id => { S.date = id; render(); },
+  setView: id => { S.view = id; try { localStorage.setItem("msjView", id); } catch(e){} render(); },
   shiftDate: id => { S.date = addDays(S.date, Number(id)); render(); },
   closeSheet,
   login: async () => {
@@ -1124,7 +1187,7 @@ const A = {
     const clientId = fval("clientId"), date = fval("date"), crewId = fval("crewId");
     if(!clientId) return toast("請選擇客戶"); if(!date) return toast("請選日期"); if(!crewId) return toast("請選小組");
     const c = S.clients.find(x=>x.id===clientId);
-    const data = {clientId, clientName:c?.name||"", date, time:fval("time"), crewId, serviceType:fval("serviceType"), addons: addonVals(),
+    const data = {clientId, clientName:c?.name||"", date, time:fval("time"), duration: (fval("durH")==="" && fval("durM")==="") ? 0 : Math.round(((Number(fval("durH"))||0) + (Number(fval("durM"))||0)/60)*100)/100, crewId, serviceType:fval("serviceType"), addons: addonVals(),
                   address:fval("address"), phone:fval("phone"), notes:fval("notes")};
     const old = id ? S.jobs.find(j=>j.id===id) : null;
     const moved = old && (old.date!==data.date || (old.time||"")!==(data.time||"")) && !isCancelled(old) && old.status!=="done";
