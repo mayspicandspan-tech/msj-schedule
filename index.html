@@ -170,9 +170,21 @@ const DEFAULT_SMS_RESCHEDULE = "Hi {name}, this is MSJ Spotless Solution. Your {
 const DEFAULT_SMS_LATE = "Hi {name}, this is MSJ Spotless Solution. Sorry, we're running about {delay} minutes late due to traffic. We now expect to arrive around {eta}. Thank you for your patience!";
 const DEFAULT_SMS_LATE_SOFT = "Hi {name}, this is MSJ Spotless Solution. Just a quick heads-up that due to traffic we may be running a little late for your {service} today. We'll be there as soon as we can. Thank you for your patience!";
 const DEFAULT_SMS_INVOICE = "Hi {name}, thank you for choosing MSJ Spotless Solution! Here is your tax invoice #{invno} for your {service} on {date}. Total: {total} (inc. GST). Payment details: {bizname}, BSB {bsb}, Account {acc}. Please use #{invno} as the payment reference. Thank you!";
-const DEFAULT_SMS_FEEDBACK = "Hi {name}, thank you for choosing MSJ Spotless Solution today! We hope you're happy with your {service}. We'd love to hear your feedback - simply reply to this message. {review}";
-const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], feedback:["⭐ 請客戶反饋","smsFeedback"], invoice:["📱 簡訊傳發票","smsInvoice"], late:["傳遲到簡訊","smsLate"], late_soft:["傳遲到簡訊","smsLateSoft"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
-const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US, feedback:DEFAULT_SMS_FEEDBACK})[k];
+const DEFAULT_SMS_FEEDBACK = "Hi {name}, thank you for choosing MSJ Spotless Solution! We'd love to hear how we went - it only takes 30 seconds: {link}";
+const DEFAULT_SMS_REVIEW = "Hi {name}, thank you for choosing MSJ Spotless Solution for the first time! If you're happy with our service, a quick Google review would mean a lot to our family business: {reviewurl} If anything wasn't right, just reply to this message.";
+const DEFAULT_SMS_REVIEW_EOL = "Hi {name}, thank you for choosing MSJ Spotless Solution for your end of lease clean - we hope the inspection goes smoothly and wish you all the best in your new home! If you were happy with our work, a quick Google review would mean a lot to our family business: {reviewurl}";
+const DEFAULT_SMS_REVIEW_COMMERCIAL = "Hi {name}, thank you for trusting MSJ Spotless Solution with your workplace. If you're happy with our service, we'd really appreciate a quick Google review - it helps other businesses find a reliable cleaning team: {reviewurl} Any feedback, just reply to this message.";
+const DEFAULT_SMS_REVIEW_STRATA = "Hi {name}, thank you for choosing MSJ Spotless Solution for your building's common areas. If you and your residents are happy with the result, a quick Google review would be greatly appreciated: {reviewurl} Any issues, just reply to this message.";
+const REVIEW_TYPES = {eol:["review_eol","退租"], commercial:["review_commercial","商業"], strata:["review_strata","Strata"]};
+const reviewKindOf = j => (REVIEW_TYPES[j.serviceType]||[])[0] || "review";
+const wantsReview = j => !!REVIEW_TYPES[j.serviceType] || isFirstVisit(j);
+const FB_AREAS = [["kitchen","廚房","Kitchen"],["bathroom","浴室","Bathroom"],["toilet","廁所","Toilet"],["floors","地板","Floors"],["carpet","地毯","Carpet"],["bedrooms","臥室","Bedrooms"],["living","客廳","Living area"],["windows","窗戶","Windows"],["oven","烤箱","Oven"],["fridge","冰箱","Fridge"],["balcony","陽台","Balcony"],["walls","牆面","Walls"]];
+const fbAreaZh = k => (FB_AREAS.find(a=>a[0]===k)||[k,k])[1];
+const fbLink = j => j.fbToken ? location.origin + location.pathname.replace(/[^/]*$/, "") + "feedback.html?t=" + encodeURIComponent(j.fbToken) : "";
+const newToken = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join(""); };
+const isFirstVisit = j => !S.jobs.some(x => x.clientId===j.clientId && x.id!==j.id && x.status==="done" && x.date < j.date);
+const SMS_KINDS = {confirm:["傳簡訊給客戶","smsTemplate"], feedback:["⭐ 請客戶填反饋表","smsFeedback"], review:["🌟 請新客戶留 Google 評論","smsReview"], review_eol:["🌟 退租客戶 Google 評論","smsReviewEol"], review_commercial:["🌟 商業客戶 Google 評論","smsReviewCommercial"], review_strata:["🌟 Strata 客戶 Google 評論","smsReviewStrata"], invoice:["📱 簡訊傳發票","smsInvoice"], late:["傳遲到簡訊","smsLate"], late_soft:["傳遲到簡訊","smsLateSoft"], reschedule:["傳改期簡訊","smsReschedule"], cancel_client:["傳取消簡訊（客戶取消）","smsCancelClient"], cancel_us:["傳取消簡訊（我們取消）","smsCancelUs"]};
+const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US, feedback:DEFAULT_SMS_FEEDBACK, review:DEFAULT_SMS_REVIEW, review_eol:DEFAULT_SMS_REVIEW_EOL, review_commercial:DEFAULT_SMS_REVIEW_COMMERCIAL, review_strata:DEFAULT_SMS_REVIEW_STRATA})[k];
 const isCancelled = j => j.status==="cancelled";
 const isQuoteClient = c => c?.status==="quote";
 const isQuoteJob = j => j.serviceType==="quote" || !!j.quote;
@@ -180,7 +192,7 @@ const isCash = j => false;   // v4.1：現金功能已停用，所有工作一�
 const cashOwed = j => { const l = S.jobs.filter(x => x.clientId===j.clientId && x.id!==j.id && isCash(x) && x.status==="done" && !x.cashCollected && x.date < j.date);
   return {list:l, total: sumAmt(l).total}; };
 const stars = n => { n = Math.max(0, Math.min(5, Number(n)||0)); return n ? "★".repeat(n) + "☆".repeat(5-n) : ""; };
-const fbNote = j => (j.feedbackRating||j.feedbackText) ? `<div class="note" style="background:#fdf4ff;color:#6b21a8">💬 客戶反饋 ${stars(j.feedbackRating)}${j.feedbackText?"："+esc(j.feedbackText):""}${j.feedbackBy?`<div class="small">${esc(j.feedbackBy)} 記錄</div>`:""}</div>` : "";
+const fbNote = j => (j.feedbackRating||j.feedbackText||(j.feedbackAreas||[]).length) ? `<div class="note" style="background:${Number(j.feedbackRating)&&Number(j.feedbackRating)<=3?"#fde7e7;color:#9f1239":"#fdf4ff;color:#6b21a8"}">💬 客戶反饋 ${stars(j.feedbackRating)}${(j.feedbackAreas||[]).length?`<div>👎 待改進：${(j.feedbackAreas||[]).map(a=>esc(fbAreaZh(a))).join("、")}</div>`:""}${j.feedbackText?`<div>「${esc(j.feedbackText)}」</div>`:""}${j.feedbackBy?`<div class="small">${esc(j.feedbackBy)} 記錄</div>`:""}</div>` : "";
 const DEFAULT_SMS = "Hi {name}, this is MSJ Spotless Solution. Just confirming your {frequency} {service} on {date} at {time}. Please reply YES to confirm, or call us on 0410 676 909 if anything changes. Thank you!";
 
 /* ---------------- 小工具 ---------------- */
@@ -335,9 +347,17 @@ function subscribe(){
   unsubs.forEach(u => u()); unsubs = [];
   unsubs.push(api.watch("crews", r => { S.crews = r.sort((a,b)=>(a.order??0)-(b.order??0) || a.name.localeCompare(b.name)); render(); scheduleCrewSync(); }));
   unsubs.push(api.watch("clients", r => { S.clients = r.sort((a,b)=>a.name.localeCompare(b.name)); render(); scheduleCrewSync(); }));
-  unsubs.push(api.watch("jobs", r => { S.jobs = r; render(); scheduleCrewSync(); }, addDays(todayStr(), -JOB_HISTORY_DAYS)));
+  unsubs.push(api.watch("jobs", r => { S.jobs = r; render(); scheduleCrewSync(); applyFbResponses(); }, addDays(todayStr(), -JOB_HISTORY_DAYS)));
   unsubs.push(api.watch("settings", r => { S.settings = r.find(x=>x.id==="main") || {}; render(); scheduleCrewSync(); }));
   unsubs.push(api.watch("crewJobs", r => { S.crewMirror = Object.fromEntries(r.map(x => [x.id, x])); scheduleCrewSync(); }));
+  unsubs.push(api.watch("fbResponses", r => { S.fbResp = r; applyFbResponses(); }));
+}
+// 客戶填的反饋表 → 寫回工作紀錄（只在 admin 端執行）
+function applyFbResponses(){
+  if(S.role!=="admin" || !S.fbResp) return;
+  S.fbResp.forEach(r => { const j = S.jobs.find(x => x.fbToken===r.id); if(!j || j.fbRespId===r.id) return;
+    api.update("jobs", j.id, {feedbackRating: Math.max(0, Math.min(5, parseInt(r.rating,10)||0)), feedbackText: String(r.comment||"").slice(0,1000),
+      feedbackAreas: (Array.isArray(r.areas)?r.areas:[]).filter(a=>FB_AREAS.some(x=>x[0]===a)).slice(0,12), feedbackAt: new Date().toISOString(), feedbackBy:"客戶本人", fbRespId: r.id}).catch(()=>{}); });
 }
 
 /* ---------------- 定期提醒邏輯 ---------------- */
@@ -422,6 +442,9 @@ function todayView(due){
     <div class="week">${week}</div>
     ${d!==t?`<button class="btn full" data-a="pickDate" data-id="${t}">回到今天</button>`:""}
     <div class="vtog"><button class="btn ${S.view!=="timeline"?"pri":""}" data-a="setView" data-id="list">📋 清單</button><button class="btn ${S.view==="timeline"?"pri":""}" data-a="setView" data-id="timeline">🕒 時間軸</button></div>`;
+  { const fb = jobs.filter(j => j.status==="done" && j.phone && !isQuoteJob(j) && !j.feedbackSmsAt && !j.fbRespId && !j.feedbackRating);
+    if(fb.length) html += `<div class="card" style="margin-top:10px;border-left:5px solid #f59e0b"><div class="name">⭐ 還沒傳反饋簡訊（${fb.length}）</div>
+      ${fb.map(j => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><div class="grow">${esc(j.clientName)}<div class="small">${esc(crewOf(j.crewId)?.name||"")} · ${esc(time12(j.time))}</div></div><button class="btn pri" data-a="fbSmsJob" data-id="${j.id}">${REVIEW_TYPES[j.serviceType]?"🌟 "+REVIEW_TYPES[j.serviceType][1]+" Review":isFirstVisit(j)?"🌟 新客戶 Review":"📝 反饋表"}</button></div>`).join("")}</div>`; }
   if(S.view==="timeline") return html + timelineView(jobs.filter(j=>!isCancelled(j)), d===t);
   const groups = S.crews.map(c => ({c, list: jobs.filter(j=>j.crewId===c.id)}));
   const unassigned = jobs.filter(j => !crewOf(j.crewId));
@@ -574,7 +597,11 @@ function settingsView(){
       <label>改期</label><textarea id="smsTplRS" style="min-height:110px">${esc(tplOf("reschedule"))}</textarea>
       <label>取消（客戶取消）</label><textarea id="smsTplCC" style="min-height:110px">${esc(tplOf("cancel_client"))}</textarea>
       <label>取消（我們取消）</label><textarea id="smsTplCU" style="min-height:110px">${esc(tplOf("cancel_us"))}</textarea>
-      <label>完成後請客戶反饋（{review} = Google 評論連結）</label><textarea id="smsTplFB" style="min-height:110px">${esc(tplOf("feedback"))}</textarea>
+      <label>老客戶：反饋表簡訊（{link} = 反饋表連結，會自動產生）</label><textarea id="smsTplFB" style="min-height:110px">${esc(tplOf("feedback"))}</textarea>
+      <label>新客戶（第一次服務）：Google 評論簡訊（{reviewurl} = 下面的評論連結）</label><textarea id="smsTplRV" style="min-height:110px">${esc(tplOf("review"))}</textarea>
+      <label>退租清潔：Google 評論簡訊</label><textarea id="smsTplRVE" style="min-height:110px">${esc(tplOf("review_eol"))}</textarea>
+      <label>商業清潔：Google 評論簡訊</label><textarea id="smsTplRVC" style="min-height:110px">${esc(tplOf("review_commercial"))}</textarea>
+      <label>Strata 公共區域：Google 評論簡訊</label><textarea id="smsTplRVS" style="min-height:110px">${esc(tplOf("review_strata"))}</textarea>
       <label>Google 評論連結（選填，https:// 開頭）</label><input id="reviewUrl" type="url" value="${esc(S.settings.reviewUrl||"")}" placeholder="https://g.page/r/...">
       <div class="btns"><button class="btn pri" data-a="saveTpl">儲存範本</button><button class="btn ghost" data-a="resetTpl">恢復預設</button></div></div>
     <h3>發票設定</h3>
@@ -595,7 +622,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v4.9</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.1</div>`;
 }
 
 
@@ -693,7 +720,9 @@ function reportView(){
     ${bySvc.length?`<h3>各服務類型</h3><div class="card">${bySvc.map(x=>`<div class="row" style="padding:4px 0"><div class="grow">${esc(x.sv[1])}</div><b>${x.n}</b></div>`).join("")}</div>`:""}
     ${(() => { const fb = done.filter(j=>j.feedbackRating||j.feedbackText); if(!fb.length) return "";
       const rated = fb.filter(j=>Number(j.feedbackRating)>0), avg = rated.length ? rated.reduce((a,j)=>a+Number(j.feedbackRating),0)/rated.length : 0;
+      const ac = {}; fb.forEach(j => (j.feedbackAreas||[]).forEach(a => ac[a] = (ac[a]||0)+1)); const acl = Object.entries(ac).sort((a,b)=>b[1]-a[1]);
       return `<h3>⭐ 客戶反饋</h3><div class="card"><div class="name">${rated.length?avg.toFixed(1)+" / 5 "+stars(Math.round(avg)):""}（${fb.length} 則）</div>
+        ${acl.length?`<div class="note" style="margin:6px 0">👎 最常被勾「待改進」：${acl.map(([a,n])=>esc(fbAreaZh(a))+" "+n+" 次").join("、")}</div>`:""}
         ${fb.slice().reverse().slice(0,20).map(j=>`<div style="padding:6px 0;border-top:1px solid #eee"><b>${esc(j.clientName)}</b> <span class="small">${esc(zhDate(j.date))} · ${esc(crewOf(j.crewId)?.name||"")}</span><div>${stars(j.feedbackRating)} ${esc(j.feedbackText||"")}</div></div>`).join("")}</div>`; })()}
     <h3>完成清單</h3>${rows || `<div class="empty">這段期間沒有已完成的工作</div>`}
     ${done.length?`<div style="height:10px"></div><button class="btn pri full" data-a="exportCsv">匯出 CSV</button>`:""}`;
@@ -1077,9 +1106,8 @@ function leaderView(){
         ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">致電</a>`:""}
         ${!done&&j.phone?`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}">🚗 遲到</a>`:""}
         ${done?`<button class="btn" data-a="ldDone" data-id="${j.id}">取消完成</button>`
-          :j.phone&&j.serviceType!=="quote"?`<a class="btn pri" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldDone" data-id="${j.id}">完成 ✔ ＋ 傳反饋簡訊</a>`
           :`<button class="btn pri" data-a="ldDone" data-id="${j.id}">完成 ✔</button>`}
-        ${done&&j.phone&&j.serviceType!=="quote"?`<a class="btn ${j.feedbackSmsAt?"ghost":""}" style="${j.feedbackSmsAt?"":"color:#b91c1c;border-color:#f5b5b5"}" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldFbSms" data-id="${j.id}">${j.feedbackSmsAt?"⭐ 反饋簡訊 ✓（再傳一次）":"⚠️ 反饋簡訊還沒傳"}</a>`:""}
+        ${false?`<a class="btn ${j.feedbackSmsAt?"ghost":""}" style="${j.feedbackSmsAt?"":"color:#b91c1c;border-color:#f5b5b5"}" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldFbSms" data-id="${j.id}">${j.feedbackSmsAt?"⭐ 反饋簡訊 ✓（再傳一次）":"⚠️ 反饋簡訊還沒傳"}</a>`:""}
         ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="ldFb" data-id="${j.id}">💬 記錄反饋</button>`:""}
         <button class="btn ghost" data-a="ldNote" data-id="${j.id}">📝 備註</button>
       </div></div>`; };
@@ -1123,7 +1151,9 @@ function cancelForm(j){
   </form>`);
 }
 function buildSms(j, date, time, kind="confirm", extra={}){
-  const tpl = tplOf(kind);
+  let tpl = tplOf(kind);
+  if(kind==="feedback" && j.fbToken && !tpl.includes("{link}")) tpl += " {link}";
+  if(kind.startsWith("review") && !tpl.includes("{reviewurl}")) tpl += " {reviewurl}";
   const c = S.clients.find(x => x.id===j.clientId);
   return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svcEn(j))
             .replaceAll("{frequency}", c?.recurring ? freqEn(c.freqDays) : "")
@@ -1131,6 +1161,7 @@ function buildSms(j, date, time, kind="confirm", extra={}){
             .replaceAll("{invno}", j.invoice?.no ?? "").replaceAll("{total}", j.invoice ? moneyD(j.invoice.total) : "")
             .replaceAll("{bsb}", S.settings.bankBsb||"").replaceAll("{acc}", S.settings.bankAcc||"").replaceAll("{bizname}", S.settings.bizName||BIZ.name)
             .replaceAll("{review}", /^https:\/\//.test(S.settings.reviewUrl||"") ? "If you have a moment, a Google review would mean a lot to us: " + S.settings.reviewUrl : "")
+            .replaceAll("{link}", fbLink(j)).replaceAll("{reviewurl}", /^https:\/\//.test(S.settings.reviewUrl||"") ? S.settings.reviewUrl : "")
             .replaceAll("{delay}", extra.delay||"").replaceAll("{eta}", extra.eta||"")
             .replaceAll("{date}", date?enDate(date):"").replaceAll("{time}", time12(time))
             .replace(/ {2,}/g, " ").replace(/ ([,.!?])/g, "$1");
@@ -1244,7 +1275,13 @@ const A = {
     api.update("jobs", id, upd).then(() => api.update("crewJobs", id, upd)).catch(()=>{}); },
   ldFb: id => fbForm(S.ldJobs.find(x=>x.id===id), true),
   fbJob: id => fbForm(S.jobs.find(x=>x.id===id), false),
-  fbSmsJob: id => smsForm(S.jobs.find(x=>x.id===id), "feedback"),
+  fbSmsJob: async (id, el) => { let j = S.jobs.find(x=>x.id===id); if(!j) return;
+    let kind = el?.dataset.kind || (REVIEW_TYPES[j.serviceType] ? reviewKindOf(j) : isFirstVisit(j) ? "review" : "feedback");
+    if(kind.startsWith("review") && !/^https:\/\//.test(S.settings.reviewUrl||"")){ toast("還沒設定 Google 評論連結（設定 → 簡訊範本），先改用反饋表"); kind = "feedback"; }
+    if(kind==="feedback" && !j.fbToken){ const t = newToken();
+      const ok = await run(async () => { await api.set("fbTokens", t, {jobId:j.id, firstName:(j.clientName||"").split(/[\s(]/)[0].slice(0,40), date:j.date, service:svcEn(j).slice(0,80), reviewUrl: /^https:\/\/[^\s<>"]+$/.test(S.settings.reviewUrl||"") ? S.settings.reviewUrl : ""}); await api.update("jobs", j.id, {fbToken:t}); });
+      if(!ok) return; j = {...j, fbToken:t}; }
+    smsForm(j, kind); },
   saveFb: async (id, el) => { const leader = el.dataset.ld==="1";
     const upd = {feedbackRating: Math.max(0, Math.min(5, parseInt(fval("rating"),10)||0)), feedbackText: fval("fbtext").slice(0,500),
                  feedbackAt: new Date().toISOString(), feedbackBy: S.user.email};
@@ -1320,7 +1357,7 @@ const A = {
   restoreJob: async id => { if(confirmDo("恢復這個工作？")) await run(() => api.update("jobs", id, {status:"scheduled", cancelBy:"", cancelReason:"", cancelledAt:""}), "已恢復"); },
   sendSms: (id, el) => {
     // 由 <a href="sms:..."> 直接跳轉（使用者點擊，iPhone 最穩）；這裡只記錄已發送
-    api.update("jobs", id, el?.dataset.kind==="feedback" ? {feedbackSmsAt: new Date().toISOString()} : {smsSentAt: new Date().toISOString()}).catch(()=>{});
+    api.update("jobs", id, (el?.dataset.kind==="feedback" || (el?.dataset.kind||"").startsWith("review")) ? {feedbackSmsAt: new Date().toISOString()} : {smsSentAt: new Date().toISOString()}).catch(()=>{});
     setTimeout(closeSheet, 800);
   },
   copySms: async id => {
@@ -1386,8 +1423,8 @@ const A = {
     if(n) return toast(`這組還有 ${n} 個未來工作，請先改派`);
     if(confirmDo("確定刪除小組？")) { await run(() => api.remove("crews", id), "已刪除"); closeSheet(); }
   },
-  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsInvoice:$("#smsTplIV").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim(), smsFeedback:$("#smsTplFB").value.trim(), reviewUrl: /^https:\/\/[^\s<>"]+$/.test($("#reviewUrl").value.trim()) ? $("#reviewUrl").value.trim() : ""}), "範本已儲存"); },
-  resetTpl: async () => { if(confirmDo("全部範本都恢復預設？")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsInvoice:DEFAULT_SMS_INVOICE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US, smsFeedback:DEFAULT_SMS_FEEDBACK}), "已恢復預設"); }
+  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsInvoice:$("#smsTplIV").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim(), smsFeedback:$("#smsTplFB").value.trim(), smsReview:$("#smsTplRV").value.trim(), smsReviewEol:$("#smsTplRVE").value.trim(), smsReviewCommercial:$("#smsTplRVC").value.trim(), smsReviewStrata:$("#smsTplRVS").value.trim(), reviewUrl: /^https:\/\/[^\s<>"]+$/.test($("#reviewUrl").value.trim()) ? $("#reviewUrl").value.trim() : ""}), "範本已儲存"); },
+  resetTpl: async () => { if(confirmDo("全部範本都恢復預設？")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsInvoice:DEFAULT_SMS_INVOICE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US, smsFeedback:DEFAULT_SMS_FEEDBACK, smsReview:DEFAULT_SMS_REVIEW, smsReviewEol:DEFAULT_SMS_REVIEW_EOL, smsReviewCommercial:DEFAULT_SMS_REVIEW_COMMERCIAL, smsReviewStrata:DEFAULT_SMS_REVIEW_STRATA}), "已恢復預設"); }
 };
 
 const CHANGE = {
