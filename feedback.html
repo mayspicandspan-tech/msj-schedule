@@ -63,7 +63,7 @@ const msg = (title, text, extra="") => { app.innerHTML = `<div class="card cente
 const thanks = (rating, reviewUrl) => {
   const showReview = rating >= 4 && /^https:\/\/[^\s<>"]+$/.test(reviewUrl || "");
   msg("🙏", "Thank you! Your feedback goes straight to our team and helps us get better every visit.",
-    showReview ? `<div style="height:16px"></div><div class="sub" style="margin-bottom:10px">Glad you're happy! Would you mind sharing it on Google? It really helps our family business.</div><a class="btn" href="${esc(reviewUrl)}" rel="noopener">⭐ Leave a Google review</a>` : "");
+    showReview ? `<div style="height:16px"></div><div class="sub" style="margin-bottom:10px">Glad you're happy! Would you mind sharing it on Google? It really helps us.</div><a class="btn" href="${esc(reviewUrl)}" rel="noopener">⭐ Leave a Google review</a>` : "");
 };
 
 async function main(){
