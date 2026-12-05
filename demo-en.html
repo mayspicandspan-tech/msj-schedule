@@ -37,8 +37,30 @@ nav .dot{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);co
 .btn.full{width:100%;padding:12px;font-size:16px}
 .job.done{opacity:.55}
 .tag{font-size:12px;padding:2px 8px;border-radius:9px;background:#eef1f6;color:var(--sub);white-space:nowrap}
-.tag.ok{background:#e2f5ea;color:var(--ok)}.tag.red{background:#fde7e7;color:var(--red)}.tag.teal{background:#e0f5f3;color:#0c7a72}
+.tag.ok{background:#e2f5ea;color:var(--ok)}.tag.red{background:#fde7e7;color:var(--red)}.tag.teal{background:#e0f5f3;color:#0c7a72}.tag.quote{background:#fde8c8;color:#9a4a00;font-weight:600}
+.card.quote{border-left:5px solid #f59e0b;background:#fffaf1}
+.addons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
+.addon{margin:0!important;display:block;cursor:pointer}
+.addon input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.addon span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 8px;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:15px;font-weight:600;color:var(--sub);text-align:center;transition:all .15s}
+.addon input:checked + span{border-color:#0c7a72;background:#e0f5f3;color:#0c5f59}
+.addon input:checked + span::before{content:"✓";font-weight:800}
+.addon input:focus-visible + span{outline:3px solid #9ad8d2}
 .crewH{display:flex;align-items:center;gap:8px;margin:16px 4px 8px;font-weight:700}
+.vtog{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 4px}
+.tl{overflow-x:auto;margin:8px -4px 0;padding:0 4px 8px;-webkit-overflow-scrolling:touch}
+.tlg{display:grid;position:relative}
+.tlh{position:sticky;top:0;z-index:2;background:var(--bg);font-weight:700;font-size:13px;padding:6px 6px 8px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlh i{width:9px;height:9px;border-radius:5px;flex:none}
+.tlt{position:relative;font-size:11px;color:var(--sub)}
+.tlt div{position:absolute;right:6px;transform:translateY(-50%)}
+.tlc{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,#fff 0,#fff calc(var(--ph) - 1px),#e9edf3 calc(var(--ph) - 1px),#e9edf3 var(--ph))}
+.tlb{position:absolute;left:4px;right:4px;border-radius:8px;padding:3px 6px;font-size:11.5px;line-height:1.2;overflow:hidden;cursor:pointer;border:1px solid rgba(0,0,0,.06);border-left-width:5px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.tlb b{display:block;font-size:12.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlb small{display:block;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlb.done{opacity:.55}.tlb.bad{outline:2px solid #e11d48;outline-offset:-1px}
+.tlnow{position:absolute;left:0;right:0;height:2px;background:#e11d48;z-index:1}
+.tlnow::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:4px;background:#e11d48}
 .crewH i{width:10px;height:10px;border-radius:5px;display:inline-block}
 .crewH span{font-weight:400;color:var(--sub);font-size:13px}
 .empty{color:var(--sub);font-size:14px;padding:10px 4px}
@@ -66,6 +88,36 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 .search{margin-bottom:10px}
 .small{font-size:13px;color:var(--sub)}
 h3{margin:18px 4px 8px;font-size:15px}
+#invView{position:fixed;inset:0;z-index:40;background:#e9edf3;overflow:auto;display:none;padding-bottom:40px}
+.invBar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:#fff;border-bottom:1px solid var(--line)}
+.invPaper{background:#fff;margin:12px;padding:28px 20px;box-shadow:0 1px 4px rgba(0,0,0,.12);color:#111;font-family:Arial,Helvetica,sans-serif}
+.inv{font-size:12px;line-height:1.4}
+.invTitle{text-align:center;font-size:24px;font-weight:700;letter-spacing:.2px}
+.invSub{text-align:center;font-size:10px;color:#555;margin-top:-2px}
+.invRule{border-top:2px solid #000;margin:4px 0 14px}
+.invRow{display:flex;justify-content:space-between;margin-bottom:14px}
+.invParty{border-collapse:collapse}.invParty td{padding:3px 0;vertical-align:top}
+.inv .lab{color:#9a9a9a;width:100px;font-size:11px}
+.invHr{border-top:1px solid #ddd;margin:16px 0 24px}
+.invTbl{width:100%;border-collapse:collapse}
+.invTbl th{background:#24344d;color:#fff;text-align:left;padding:9px 6px;font-size:11px;border:1px solid #3b6fd8}
+.invTbl td{border:1px solid #3b6fd8;padding:16px 6px 4px;background:#f5f5f5;vertical-align:bottom}
+.inv .r{text-align:right}
+.invSum{margin:18px 0 0 auto;width:64%;border-collapse:collapse}.invSum td{padding:6px 8px}
+.invSum .bar td{background:#24344d;color:#fff;font-weight:700}
+.invPayH{font-weight:700;font-size:13px;margin-bottom:8px}
+.invPay{border-collapse:collapse}.invPay td{padding:3px 0}.invPay .lab{color:#aaa;font-weight:700;width:125px}
+.invHint{margin:0 14px}
+@media print{
+  html,body{background:#fff!important}
+  body.printing-inv > *:not(#invView){display:none!important}
+  #invView{position:static;display:block!important;background:#fff;overflow:visible;padding:0}
+  .invBar,.invHint{display:none!important}
+  .invPaper{margin:0;box-shadow:none;padding:0}
+  .invTbl th,.invSum .bar td,.invTbl td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:16mm}
+}
+
 </style>
 </head>
 <body>
@@ -74,10 +126,16 @@ h3{margin:18px 4px 8px;font-size:15px}
 <div id="sheet"></div>
 <div id="toast"></div>
 
+<style id="antiClickjack">body{display:none!important}</style>
+<script>
+  // 防止被別的網站用 iframe 嵌入（點擊劫持）
+  if (self === top) { document.getElementById("antiClickjack").remove(); }
+  else { try { top.location = self.location; } catch(e) {} }
+</script>
 <script type="module">
 /* =====================================================================
    1) 把 Firebase 專案設定貼在這裡（Firebase Console → 專案設定 → 你的應用程式）
-      apiKey 留空 = 示範模式（資料只存在這支手機，用來試用）
+      apiKey empty = demo mode (sample data on this device only)
    ===================================================================== */
 const FIREBASE_CONFIG = {
   apiKey: "",
@@ -100,6 +158,7 @@ const SERVICES = [
   ["strata","Strata","strata clean"],
   ["ndis","Aged care / NDIS","aged care / NDIS clean"],
   ["carpet","Carpet clean","carpet clean"],
+  ["quote","💬 Quote / inspection","quote inspection"],
   ["other","Other","clean"]
 ];
 const SOURCES = ["","Referral","Google","Facebook / IG","Real estate agency","Airtasker / Hipages","Returning","Other"];
@@ -110,12 +169,36 @@ const DEFAULT_SMS_CANCEL_US = "Hi {name}, this is MSJ Spotless Solution. Unfortu
 const DEFAULT_SMS_RESCHEDULE = "Hi {name}, this is MSJ Spotless Solution. Your {service} has been rescheduled from {olddate} to {date} at {time}. Please reply YES to confirm, or call 0410 676 909 if this doesn't suit. Thank you!";
 const DEFAULT_SMS_LATE = "Hi {name}, this is MSJ Spotless Solution. Sorry, we're running about {delay} minutes late due to traffic. We now expect to arrive around {eta}. Thank you for your patience!";
 const DEFAULT_SMS_LATE_SOFT = "Hi {name}, this is MSJ Spotless Solution. Just a quick heads-up that due to traffic we may be running a little late for your {service} today. We'll be there as soon as we can. Thank you for your patience!";
-const SMS_KINDS = {confirm:["Send SMS to client","smsTemplate"], late:["Running-late SMS","smsLate"], late_soft:["Running-late SMS","smsLateSoft"], reschedule:["Reschedule SMS","smsReschedule"], cancel_client:["Cancellation SMS (client cancelled)","smsCancelClient"], cancel_us:["Cancellation SMS (we cancelled)","smsCancelUs"]};
-const tplOf = k => S.settings[SMS_KINDS[k][1]] || ({confirm:DEFAULT_SMS, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US})[k];
+const DEFAULT_SMS_INVOICE = "Hi {name}, thank you for choosing MSJ Spotless Solution! Here is your tax invoice #{invno} for your {service} on {date}. Total: {total} (inc. GST). Payment details: {bizname}, BSB {bsb}, Account {acc}. Please use #{invno} as the payment reference. Thank you!";
+const DEFAULT_SMS_FEEDBACK = "Hi {name}, thank you for choosing MSJ Spotless Solution! We'd love to hear how we went - it only takes 30 seconds: {link}";
+const DEFAULT_SMS_REVIEW = "Hi {name}, thank you for choosing MSJ Spotless Solution for your first clean! We hope you love coming home to a spotless space. If you're happy with our work, a quick Google review would be greatly appreciated: {reviewurl}\nNot completely happy? Please reply here and we'll sort it out. Thanks!";
+const DEFAULT_SMS_REVIEW_EOL = "Hi {name}, thank you for choosing MSJ Spotless Solution for your end of lease clean! We hope your inspection goes smoothly and wish you all the best in your new home. If you're happy with our work, a quick Google review would be greatly appreciated: {reviewurl}\nNot completely happy? Please reply here and we'll sort it out. Thanks!";
+const DEFAULT_SMS_REVIEW_COMMERCIAL = "Hi {name}, thank you for trusting MSJ Spotless Solution with your workplace. We hope your team enjoys a clean, fresh space. If you're happy with our work, a quick Google review would be greatly appreciated: {reviewurl}\nNot completely happy? Please reply here and we'll sort it out. Thanks!";
+const DEFAULT_SMS_REVIEW_STRATA = "Hi {name}, thank you for choosing MSJ Spotless Solution for your building's common areas. We hope your residents enjoy a clean, welcoming space. If you're happy with our work, a quick Google review would be greatly appreciated: {reviewurl}\nNot completely happy? Please reply here and we'll sort it out. Thanks!";
+const REVIEW_TYPES = {eol:["review_eol","EOL"], commercial:["review_commercial","Commercial"], strata:["review_strata","Strata"]};
+const reviewKindOf = j => (REVIEW_TYPES[j.serviceType]||[])[0] || "review";
+const wantsReview = j => !!REVIEW_TYPES[j.serviceType] || isFirstVisit(j);
+const FB_AREAS = [["kitchen","廚房","Kitchen"],["bathroom","浴室","Bathroom"],["toilet","廁所","Toilet"],["floors","地板","Floors"],["carpet","地毯","Carpet"],["bedrooms","臥室","Bedrooms"],["living","客廳","Living area"],["windows","窗戶","Windows"],["oven","烤箱","Oven"],["fridge","冰箱","Fridge"],["balcony","陽台","Balcony"],["walls","牆面","Walls"]];
+const fbAreaZh = k => (FB_AREAS.find(a=>a[0]===k)||[k,k,k])[2];
+const fbLink = j => j.fbToken ? location.origin + location.pathname.replace(/[^/]*$/, "") + "feedback.html?t=" + encodeURIComponent(j.fbToken) : "";
+const newToken = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join(""); };
+const isFirstVisit = j => !S.jobs.some(x => x.clientId===j.clientId && x.id!==j.id && x.status==="done" && x.date < j.date);
+const SMS_KINDS = {confirm:["Text client","smsTemplate"], feedback:["⭐ Feedback form SMS","smsFeedback"], review:["🌟 Google review – new client","smsReview"], review_eol:["🌟 Google review – end of lease","smsReviewEol"], review_commercial:["🌟 Google review – commercial","smsReviewCommercial"], review_strata:["🌟 Google review – strata","smsReviewStrata"], invoice:["📱 Text invoice","smsInvoice"], late:["Running-late SMS","smsLate"], late_soft:["Running-late SMS","smsLateSoft"], reschedule:["Reschedule SMS","smsReschedule"], cancel_client:["Cancellation SMS (client cancelled)","smsCancelClient"], cancel_us:["Cancellation SMS (we cancelled)","smsCancelUs"]};
+const LEGACY_TPL = {"smsReview": ["Hi {name}, thank you for choosing MSJ Spotless Solution for the first time! If you're happy with our service, a quick Google review would mean a lot to our family business: {reviewurl} If anything wasn't right, just reply to this message.", "Hi {name}, thank you for choosing MSJ Spotless Solution for your first clean! We hope you love coming home to a spotless space. If you're happy with our work, a quick Google review would mean the world to our family business: {reviewurl}\nAnything not quite right? Just reply here and we'll make it right.", "Hi {name}, thank you for choosing MSJ Spotless Solution for your first clean! We hope you love coming home to a spotless space. If you're happy with our work, a quick Google review would mean the world to us: {reviewurl}\nAnything not quite right? Just reply here and we'll make it right.", "Hi {name}, thank you for choosing MSJ Spotless Solution for your first clean! We hope you love coming home to a spotless space. If you're happy with our work, a quick Google review would mean the world to us: {reviewurl}\nNot completely happy? Please reply here and we'll sort it out. Thanks!"], "smsReviewEol": ["Hi {name}, thank you for choosing MSJ Spotless Solution for your end of lease clean - we hope the inspection goes smoothly and wish you all the best in your new home! If you were happy with our work, a quick Google review would mean a lot to our family business: {reviewurl}", "Hi {name}, thank you for choosing MSJ Spotless Solution for your end of lease clean! We hope your inspection goes smoothly and wish you all the best in your new home. If you're happy with our work, a quick Google review would mean the world to our family business: {reviewurl}\nAnything not quite right? Just reply here and we'll make it right.", "Hi {name}, thank you for choosing MSJ Spotless Solution for your end of lease clean! We hope your inspection goes smoothly and wish you all the best in your new home. If you're happy with our work, a quick Google review would mean the world to us: {reviewurl}\nAnything not quite right? Just reply here and we'll make it right.", "Hi {name}, thank you for choosing MSJ Spotless Solution for your end of lease clean! We hope your inspection goes smoothly and wish you all the best in your new home. If you're happy with our work, a quick Google review would mean the world to us: {reviewurl}\nNot completely happy? Please reply here and we'll sort it out. Thanks!"], "smsReviewCommercial": ["Hi {name}, thank you for trusting MSJ Spotless Solution with your workplace. If you're happy with our service, we'd really appreciate a quick Google review - it helps other businesses find a reliable cleaning team: {reviewurl} Any feedback, just reply to this message.", "Hi {name}, thank you for trusting MSJ Spotless Solution with your workplace. We hope your team enjoys a clean, fresh space. If you're happy with our work, a quick Google review would mean the world to our family business: {reviewurl}\nAnything not quite right? Just reply here and we'll make it right.", "Hi {name}, thank you for trusting MSJ Spotless Solution with your workplace. We hope your team enjoys a clean, fresh space. If you're happy with our work, a quick Google review would mean the world to us: {reviewurl}\nAnything not quite right? Just reply here and we'll make it right.", "Hi {name}, thank you for trusting MSJ Spotless Solution with your workplace. We hope your team enjoys a clean, fresh space. If you're happy with our work, a quick Google review would mean the world to us: {reviewurl}\nNot completely happy? Please reply here and we'll sort it out. Thanks!"], "smsReviewStrata": ["Hi {name}, thank you for choosing MSJ Spotless Solution for your building's common areas. If you and your residents are happy with the result, a quick Google review would be greatly appreciated: {reviewurl} Any issues, just reply to this message.", "Hi {name}, thank you for choosing MSJ Spotless Solution for your building's common areas. We hope your residents enjoy a clean, welcoming space. If you're happy with our work, a quick Google review would mean the world to our family business: {reviewurl}\nAnything not quite right? Just reply here and we'll make it right.", "Hi {name}, thank you for choosing MSJ Spotless Solution for your building's common areas. We hope your residents enjoy a clean, welcoming space. If you're happy with our work, a quick Google review would mean the world to us: {reviewurl}\nAnything not quite right? Just reply here and we'll make it right.", "Hi {name}, thank you for choosing MSJ Spotless Solution for your building's common areas. We hope your residents enjoy a clean, welcoming space. If you're happy with our work, a quick Google review would mean the world to us: {reviewurl}\nNot completely happy? Please reply here and we'll sort it out. Thanks!"]};
+const tplOf = k => (k==="feedback" && !(S.settings.smsFeedback||"").includes("{link}") ? "" : ((LEGACY_TPL[SMS_KINDS[k][1]]||[]).includes(S.settings[SMS_KINDS[k][1]]) ? "" : S.settings[SMS_KINDS[k][1]])) || ({confirm:DEFAULT_SMS, invoice:DEFAULT_SMS_INVOICE, late:DEFAULT_SMS_LATE, late_soft:DEFAULT_SMS_LATE_SOFT, reschedule:DEFAULT_SMS_RESCHEDULE, cancel_client:DEFAULT_SMS_CANCEL_CLIENT, cancel_us:DEFAULT_SMS_CANCEL_US, feedback:DEFAULT_SMS_FEEDBACK, review:DEFAULT_SMS_REVIEW, review_eol:DEFAULT_SMS_REVIEW_EOL, review_commercial:DEFAULT_SMS_REVIEW_COMMERCIAL, review_strata:DEFAULT_SMS_REVIEW_STRATA})[k];
 const isCancelled = j => j.status==="cancelled";
+const isQuoteClient = c => c?.status==="quote";
+const isQuoteJob = j => j.serviceType==="quote" || !!j.quote;
+const isCash = j => false;   // v4.1：現金功能已停用，所有工作一律外加 GST
+const cashOwed = j => { const l = S.jobs.filter(x => x.clientId===j.clientId && x.id!==j.id && isCash(x) && x.status==="done" && !x.cashCollected && x.date < j.date);
+  return {list:l, total: sumAmt(l).total}; };
+const stars = n => { n = Math.max(0, Math.min(5, Number(n)||0)); return n ? "★".repeat(n) + "☆".repeat(5-n) : ""; };
+const fbNote = j => (j.feedbackRating||j.feedbackText||(j.feedbackAreas||[]).length) ? `<div class="note" style="background:${Number(j.feedbackRating)&&Number(j.feedbackRating)<=3?"#fde7e7;color:#9f1239":"#fdf4ff;color:#6b21a8"}">💬 Client feedback ${stars(j.feedbackRating)}${(j.feedbackAreas||[]).length?`<div>👎 Needs work: ${(j.feedbackAreas||[]).map(a=>esc(fbAreaZh(a))).join(", ")}</div>`:""}${j.feedbackText?`<div>"${esc(j.feedbackText)}"</div>`:""}${j.feedbackBy?`<div class="small">logged by ${esc(j.feedbackBy)}</div>`:""}</div>` : "";
 const DEFAULT_SMS = "Hi {name}, this is MSJ Spotless Solution. Just confirming your {frequency} {service} on {date} at {time}. Please reply YES to confirm, or call us on 0410 676 909 if anything changes. Thank you!";
 
 /* ---------------- 小工具 ---------------- */
+// CSV：防止 Excel 公式注入（=、+、-、@ 開頭的內容加上 ' ）
+const csvCell = v => { let t = String(v ?? ""); if(/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g,'""')}"`; };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad = n => String(n).padStart(2,"0");
@@ -126,8 +209,29 @@ const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
 const zhDate = s => parse(s).toLocaleDateString("en-AU", {weekday:"short", day:"numeric", month:"short"});
 const enDate = s => parse(s).toLocaleDateString("en-AU", {weekday:"long", day:"numeric", month:"long"});
+const DEFAULT_HRS = {regular:2, deep:4, eol:5, commercial:3, strata:2, ndis:2, carpet:2, quote:0.5, other:2};
+const durOf = j => Number(j.duration) > 0 ? Number(j.duration) : (DEFAULT_HRS[j.serviceType] ?? 2) + 0.5*addonsOf(j).length;
+const tMin = t => { if(!t) return null; const [h,m] = t.split(":").map(Number); return h*60 + (m||0); };
+const minT = m => `${pad(Math.floor(m/60)%24)}:${pad(Math.round(m%60))}`;
+const endTime = j => j.time ? minT(tMin(j.time) + durOf(j)*60) : "";
+const hrsLabel = h => { const hh = Math.floor(h), mm = Math.round((h-hh)*60); return [hh?`${hh} h`:"", mm?`${mm} min`:""].filter(Boolean).join(" ") || "0 min"; };
 const time12 = t => { if(!t) return ""; let [h,m] = t.split(":").map(Number); const ap = h>=12?"pm":"am"; h = h%12||12; return `${h}:${pad(m)}${ap}`; };
 const svc = k => SERVICES.find(s => s[0]===k) || SERVICES[SERVICES.length-1];
+// 附加服務（可勾選，跟主要服務一起做）
+const ADDONS = [
+  ["carpet","🟫 Carpet","carpet clean","Carpet cleaning"],
+  ["window","🪟 Windows","window clean","Window cleaning"],
+  ["oven","🔥 Oven","oven clean","Oven cleaning"],
+  ["fridge","🧊 Fridge","fridge clean","Fridge cleaning"],
+  ["balcony","🌿 Balcony","balcony clean","Balcony cleaning"],
+  ["walls","🧽 Walls","wall spot clean","Wall spot cleaning"]
+];
+const addonsOf = x => (Array.isArray(x?.addons) ? x.addons : []).filter(a => ADDONS.some(d=>d[0]===a) && a!==x.serviceType);
+const svcZh = x => [svc(x.serviceType)[1], ...addonsOf(x).map(a=>ADDONS.find(d=>d[0]===a)[1])].join(" ＋ ");
+const svcEn = x => [svc(x.serviceType)[2], ...addonsOf(x).map(a=>ADDONS.find(d=>d[0]===a)[2])].join(" + ");
+const addonHint = c => { const l = addonsOf({...c, serviceType:""}); return l.length ? `💡 This client sometimes adds: ${l.map(a=>ADDONS.find(d=>d[0]===a)[1]).join(", ")} (tap only if needed this time)` : ""; };
+const addonBoxes = (x, label = "Add-ons (tap to select, multiple OK)", hint = "") => `<label>${label}</label><div class="small" id="addonHint" style="color:#0c5f59;margin:2px 0 4px">${esc(hint)}</div><div class="addons">${ADDONS.map(d=>`<label class="addon"><input type="checkbox" name="addon_${d[0]}" ${addonsOf({...x, serviceType:""}).includes(d[0])?"checked":""}><span>${d[1]}</span></label>`).join("")}</div>`;
+const addonVals = () => ADDONS.map(d=>d[0]).filter(k => $("#f").elements["addon_"+k]?.checked);
 const telNum = p => String(p||"").replace(/[^\d+]/g,"");
 const smsHref = (phone, msg) => `sms:${telNum(phone)}${isIOS?"&":"?"}body=${encodeURIComponent(msg)}`;
 const mapUrl = a => "https://maps.apple.com/?daddr=" + encodeURIComponent(a||"");
@@ -160,7 +264,10 @@ async function initFirebase(){
       location.reload();
     },
     resetPw: e => fa.sendPasswordResetEmail(auth, e),
-    getRole: async u => { const s = await fs.getDoc(fs.doc(db,"users",u)); return s.exists() ? s.data().role : null; },
+    getMe: async u => { const s = await fs.getDoc(fs.doc(db,"users",u)); return s.exists() ? s.data() : null; },
+    watchDoc: (coll, id, cb) => fs.onSnapshot(fs.doc(db, coll, id), snap => cb(snap.exists() ? {id:snap.id, ...snap.data()} : null), err => toast("Load failed: "+err.code)),
+    watchWhere: (coll, field, val, cb) => fs.onSnapshot(fs.query(fs.collection(db, coll), fs.where(field, "==", val)),
+      snap => cb(snap.docs.map(d => ({id:d.id, ...d.data()}))), err => toast("Load failed: "+err.code)),
     watch: (coll, cb, since) => {
       let q = fs.collection(db, coll);
       if(since) q = fs.query(q, fs.where("date", ">=", since));
@@ -170,7 +277,15 @@ async function initFirebase(){
     update: (coll, id, data) => fs.updateDoc(fs.doc(db,coll,id), {...data, updatedAt: fs.serverTimestamp(), updatedBy: auth.currentUser?.email||""}),
     set: (coll, id, data) => fs.setDoc(fs.doc(db,coll,id), data, {merge:true}),
     remove: (coll, id) => fs.deleteDoc(fs.doc(db,coll,id)),
-    getAll: async coll => (await fs.getDocs(fs.collection(db,coll))).docs.map(d => ({id:d.id, ...d.data()}))
+    getAll: async coll => (await fs.getDocs(fs.collection(db,coll))).docs.map(d => ({id:d.id, ...d.data()})),
+    // 發票號碼用交易取得，兩個人同時開發票也不會重號
+    claimInvoiceNo: (no, auto) => fs.runTransaction(db, async tx => {
+      const ref = fs.doc(db,"settings","main"); const snap = await tx.get(ref);
+      const next = Number(snap.exists() ? snap.data().nextInvoiceNo : 0) || 124;
+      const use = auto ? next : no;
+      if(use >= next) tx.set(ref, {nextInvoiceNo: use + 1}, {merge:true});
+      return use;
+    })
   };
 }
 
@@ -191,7 +306,7 @@ function initDemo(){
     d.clients.c2 = {name:"David (demo)", phone:"0400 000 002", address:"2 Sample Rd, Eastwood NSW 2122", serviceType:"eol", recurring:false, freqDays:0, accessInfo:"", notes:"", lastServiceDate:"", source:"Real estate agency", createdAt:addDays(t,-2)};
     d.clients.c3 = {name:"Green Strata (demo)", phone:"0400 000 003", address:"3 Demo Ave, Carlingford NSW 2118", serviceType:"strata", recurring:true, freqDays:7, accessInfo:"Fob with building manager", notes:"Hose down the bin room", lastServiceDate:"", source:"Google", createdAt:addDays(t,-20)};
     d.jobs.j1 = {date:t, time:"09:00", crewId:"a", clientId:"c2", clientName:"David (demo)", phone:"0400 000 002", address:"2 Sample Rd, Eastwood NSW 2122", serviceType:"eol", price:420, notes:"Oven needs extra attention", status:"done"};
-    d.jobs.j2 = {date:t, time:"10:30", crewId:"b", clientId:"c3", clientName:"Green Strata (demo)", phone:"0400 000 003", address:"3 Demo Ave, Carlingford NSW 2118", serviceType:"strata", price:250, notes:"", status:"scheduled"};
+    d.jobs.j2 = {date:t, time:"10:30", crewId:"b", clientId:"c3", clientName:"Green Strata (demo)", phone:"0400 000 003", address:"3 Demo Ave, Carlingford NSW 2118", serviceType:"strata", price:250, payMethod:"cash", notes:"", status:"scheduled"};
     return d;
   }
   let authCb = null, demoUser = null;
@@ -200,7 +315,12 @@ function initDemo(){
     login: async e => { demoUser = {uid:"demo", email:e||"demo"}; try{ sessionStorage.setItem("msj_demo_user", JSON.stringify(demoUser)); }catch(x){} authCb(demoUser); },
     logout: async () => { demoUser = null; try{ sessionStorage.removeItem("msj_demo_user"); }catch(x){} authCb(null); },
     resetPw: async () => toast("No password in demo mode"),
-    getRole: async () => "admin",
+    // 示範模式：Email 含 leader 的會以「Crew Beta 隊長」身分登入
+    getMe: async () => (demoUser?.email||"").toLowerCase().includes("leader") ? {role:"leader", crewId:"b"} : {role:"admin"},
+    watchDoc: (coll, id, cb) => { const w = () => cb(list(coll).find(x => x.id===id) || null);
+      (watchers[coll] ||= []).push(w); setTimeout(w, 0); return () => { watchers[coll] = watchers[coll].filter(x => x!==w); }; },
+    watchWhere: (coll, field, val, cb) => { const w = () => cb(list(coll).filter(x => x[field]===val));
+      (watchers[coll] ||= []).push(w); setTimeout(w, 0); return () => { watchers[coll] = watchers[coll].filter(x => x!==w); }; },
     watch: (coll, cb, since) => {
       const w = () => cb(list(coll).filter(x => !since || (x.date||"") >= since));
       (watchers[coll] ||= []).push(w); setTimeout(w, 0);
@@ -211,27 +331,40 @@ function initDemo(){
     set: async (coll, id, data) => { load(); (mem[coll] ||= {})[id] = {...(mem[coll][id]||{}), ...data}; save(); emit(coll); },
     remove: async (coll, id) => { load(); delete mem[coll][id]; save(); emit(coll); },
     getAll: async coll => list(coll),
+    claimInvoiceNo: async (no, auto) => { load(); const st = ((mem.settings ||= {}).main ||= {});
+      const next = Number(st.nextInvoiceNo)||124; const use = auto ? next : no; if(use >= next) st.nextInvoiceNo = use + 1; save(); emit("settings"); return use; },
     reset: () => { mem = seed(); save(); ["crews","clients","jobs","settings"].forEach(emit); }
   };
 }
 
 /* ---------------- 狀態 ---------------- */
-const S = { user:null, role:null, tab:"today", date:todayStr(), crews:[], clients:[], jobs:[], settings:{}, q:"", loading:true, rp:"month", rpFrom:"", rpTo:"" };
-const money = n => "$" + (Number(n)||0).toLocaleString("en-AU",{minimumFractionDigits:2, maximumFractionDigits:2});
+const S = { view: (()=>{ try { return localStorage.getItem("msjView")||"list"; } catch(e){ return "list"; } })(), user:null, role:null, tab:"today", date:todayStr(), crews:[], clients:[], jobs:[], settings:{}, q:"", loading:true, rp:"month", rpFrom:"", rpTo:"" };
+const num2 = n => (Number(n)||0).toLocaleString("en-AU",{minimumFractionDigits:2, maximumFractionDigits:2});
+const moneyD = n => "$" + num2(n);   // 發票、簡訊用（有 $）
+const money = n => num2(n);          // app 畫面用（不顯示 $）
 let unsubs = [];
 
 function subscribe(){
   unsubs.forEach(u => u()); unsubs = [];
-  unsubs.push(api.watch("crews", r => { S.crews = r.sort((a,b)=>(a.order??0)-(b.order??0) || a.name.localeCompare(b.name)); render(); }));
-  unsubs.push(api.watch("clients", r => { S.clients = r.sort((a,b)=>a.name.localeCompare(b.name)); render(); }));
-  unsubs.push(api.watch("jobs", r => { S.jobs = r; render(); }, addDays(todayStr(), -JOB_HISTORY_DAYS)));
-  unsubs.push(api.watch("settings", r => { S.settings = r.find(x=>x.id==="main") || {}; render(); }));
+  unsubs.push(api.watch("crews", r => { S.crews = r.sort((a,b)=>(a.order??0)-(b.order??0) || a.name.localeCompare(b.name)); render(); scheduleCrewSync(); }));
+  unsubs.push(api.watch("clients", r => { S.clients = r.sort((a,b)=>a.name.localeCompare(b.name)); render(); scheduleCrewSync(); }));
+  unsubs.push(api.watch("jobs", r => { S.jobs = r; render(); scheduleCrewSync(); applyFbResponses(); }, addDays(todayStr(), -JOB_HISTORY_DAYS)));
+  unsubs.push(api.watch("settings", r => { S.settings = r.find(x=>x.id==="main") || {}; render(); scheduleCrewSync(); }));
+  unsubs.push(api.watch("crewJobs", r => { S.crewMirror = Object.fromEntries(r.map(x => [x.id, x])); scheduleCrewSync(); }));
+  unsubs.push(api.watch("fbResponses", r => { S.fbResp = r; applyFbResponses(); }));
+}
+// 客戶填的反饋表 → 寫回工作紀錄（只在 admin 端執行）
+function applyFbResponses(){
+  if(S.role!=="admin" || !S.fbResp) return;
+  S.fbResp.forEach(r => { const j = S.jobs.find(x => x.fbToken===r.id); if(!j || j.fbRespId===r.id) return;
+    api.update("jobs", j.id, {feedbackRating: Math.max(0, Math.min(5, parseInt(r.rating,10)||0)), feedbackText: String(r.comment||"").slice(0,1000),
+      feedbackAreas: (Array.isArray(r.areas)?r.areas:[]).filter(a=>FB_AREAS.some(x=>x[0]===a)).slice(0,12), feedbackAt: new Date().toISOString(), feedbackBy:"the client", fbRespId: r.id}).catch(()=>{}); });
 }
 
 /* ---------------- 定期提醒邏輯 ---------------- */
 function dueList(){
   const t = todayStr(), horizon = addDays(t, REMIND_DAYS_AHEAD);
-  return S.clients.filter(c => c.recurring && c.freqDays > 0).map(c => {
+  return S.clients.filter(c => c.recurring && c.freqDays > 0 && !isQuoteClient(c)).map(c => {
     const js = S.jobs.filter(j => j.clientId === c.id && !isCancelled(j));
     if(js.some(j => j.date >= t)) return null;          // 已經排了未來的工作
     let last = c.lastServiceDate || "";
@@ -248,12 +381,13 @@ function render(){
   const app = $("#app");
   if(S.loading){ app.innerHTML = `<div class="login"><p>Loading…</p></div>`; return; }
   if(!S.user){ app.innerHTML = loginView(); return; }
+  if(S.role === "leader" && S.myCrew){ app.innerHTML = leaderView(); return; }
   if(S.role !== "admin"){
     app.innerHTML = `<div class="login"><h1>MSJ</h1><p>This account (${esc(S.user.email)}) is not activated as an admin yet.</p><button class="btn full" data-a="logout">Log out</button></div>`;
     return;
   }
   const due = dueList();
-  const titles = {today:"Daily schedule", clients:"Clients", remind:"Recurring reminders", report:"KPI & revenue", settings:"Settings"};
+  const titles = {today:"Daily schedule", clients:"Clients", remind:"Reminders", report:"KPI & reports", settings:"Settings"};
   let body = "";
   if(S.tab==="today") body = todayView(due);
   if(S.tab==="clients") body = clientsView();
@@ -261,7 +395,7 @@ function render(){
   if(S.tab==="settings") body = settingsView();
   if(S.tab==="report") body = reportView();
   const fab = S.tab==="today" ? `<button class="fab" data-a="newJob">＋ New job</button>` :
-              S.tab==="clients" ? `<button class="fab" data-a="newClient">＋ New client</button>` :
+              S.tab==="clients" ? (S.cf==="quote" ? `<button class="fab" style="background:#f59e0b" data-a="newQuote">＋ New quote client</button>` : `<button class="fab" data-a="newClient">＋ New client</button>`) :
               S.tab==="settings" ? `<button class="fab" data-a="newCrew">＋ New crew</button>` : "";
   const tab = (k, icon, label, dot) => `<button class="${S.tab===k?"on":""}" data-a="tab" data-id="${k}"><b>${icon}</b>${label}${dot?`<span class="dot">${dot}</span>`:""}</button>`;
   app.innerHTML = `
@@ -307,25 +441,67 @@ function todayView(due){
       <button class="btn" data-a="shiftDate" data-id="7">Next week ›</button>
     </div>
     <div class="week">${week}</div>
-    ${d!==t?`<button class="btn full" data-a="pickDate" data-id="${t}">Back to today</button>`:""}`;
+    ${d!==t?`<button class="btn full" data-a="pickDate" data-id="${t}">Back to today</button>`:""}
+    <div class="vtog"><button class="btn ${S.view!=="timeline"?"pri":""}" data-a="setView" data-id="list">📋 List</button><button class="btn ${S.view==="timeline"?"pri":""}" data-a="setView" data-id="timeline">🕒 Timeline</button></div>`;
+  { const fb = jobs.filter(j => j.status==="done" && j.phone && !isQuoteJob(j) && !j.feedbackSmsAt && !j.fbRespId && !j.feedbackRating);
+    if(fb.length) html += `<div class="card" style="margin-top:10px;border-left:5px solid #f59e0b"><div class="name">⭐ Feedback SMS not sent yet (${fb.length})</div>
+      ${fb.map(j => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><div class="grow">${esc(j.clientName)}<div class="small">${esc(crewOf(j.crewId)?.name||"")} · ${esc(time12(j.time))}</div></div><button class="btn pri" data-a="fbSmsJob" data-id="${j.id}">${REVIEW_TYPES[j.serviceType]?"🌟 "+REVIEW_TYPES[j.serviceType][1]+" review":isFirstVisit(j)?"🌟 New client review":"📝 Feedback form"}</button></div>`).join("")}</div>`; }
+  if(S.view==="timeline") return html + timelineView(jobs.filter(j=>!isCancelled(j)), d===t);
   const groups = S.crews.map(c => ({c, list: jobs.filter(j=>j.crewId===c.id)}));
   const unassigned = jobs.filter(j => !crewOf(j.crewId));
   if(!S.crews.length) html += `<div class="empty">No crews yet – add one in Settings.</div>`;
-  groups.forEach(({c,list}) => {
+  const idle = groups.filter(g => !g.list.length);
+  groups.filter(g => g.list.length).forEach(({c,list}) => {
     html += `<div class="crewH"><i style="background:${crewColor(c.id)}"></i>${esc(c.name)} <span>Leader ${esc(c.leader||"-")} · ${list.filter(j=>!isCancelled(j)).length} job(s)</span></div>`;
-    html += list.length ? list.map(jobCard).join("") : `<div class="empty">No jobs this day</div>`;
+    html += list.map(jobCard).join("");
   });
+  if(idle.length) html += `<div class="card" style="margin-top:14px"><div class="small">Crews with no jobs this day</div>
+    <div style="margin-top:4px">${idle.map(({c}) => `<span class="tag" style="margin:2px 4px 2px 0;display:inline-block"><i style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${crewColor(c.id)};margin-right:4px"></i>${esc(c.name)}</span>`).join("")}</div></div>`;
   if(unassigned.length){
     html += `<div class="crewH"><i style="background:#9aa3b2"></i>Unassigned</div>` + unassigned.map(jobCard).join("");
   }
   return html;
 }
 
+function timelineView(jobs, isToday){
+  const PH = 46; // 每小時高度
+  const cols = S.crews.filter(c => jobs.some(j=>j.crewId===c.id));
+  const un = jobs.filter(j => !crewOf(j.crewId));
+  if(un.length) cols.push({id:"__none", name:"Unassigned"});
+  if(!cols.length) return `<div class="empty">No jobs this day</div>`;
+  const timed = jobs.filter(j => j.time), noTime = jobs.filter(j => !j.time);
+  let h0 = 24, h1 = 0;
+  timed.forEach(j => { const a = tMin(j.time)/60, b = a + durOf(j); h0 = Math.min(h0, Math.floor(a)); h1 = Math.max(h1, Math.ceil(b)); });
+  if(!timed.length){ h0 = 8; h1 = 12; }
+  h1 = Math.min(Math.max(h1, h0+1), 24);
+  const H = (h1-h0)*PH, top = m => (m/60 - h0)*PH;
+  let warn = 0;
+  const colHtml = c => { const l = timed.filter(j => (c.id==="__none" ? !crewOf(j.crewId) : j.crewId===c.id)).sort((a,b)=>tMin(a.time)-tMin(b.time));
+    const bad = new Set(); for(let i=0;i<l.length;i++) for(let k=i+1;k<l.length;k++) if(tMin(l[k].time) < tMin(l[i].time)+durOf(l[i])*60){ bad.add(l[i].id); bad.add(l[k].id); }
+    warn += bad.size;
+    const laneEnd = [], lane = {}; l.forEach(j => { const a = tMin(j.time), e = a + durOf(j)*60; let k = laneEnd.findIndex(x => x <= a); if(k<0){ k = laneEnd.length; laneEnd.push(e); } else laneEnd[k] = e; lane[j.id] = k; });
+    const nL = Math.max(1, laneEnd.length);
+    const col = c.id==="__none" ? "#9aa3b2" : crewColor(c.id);
+    return `<div class="tlc" style="height:${H}px;--ph:${PH}px">${l.map((j,idx) => { const q = isQuoteJob(j), bc = q ? "#f59e0b" : col;
+        return `<div class="tlb ${j.status==="done"?"done":""} ${bad.has(j.id)?"bad":""}" data-a="editJob" data-id="${j.id}" style="left:calc(${lane[j.id]*100/nL}% + 3px);right:auto;width:calc(${100/nL}% - 6px);top:${top(tMin(j.time))+1}px;height:${Math.max(durOf(j)*PH-2, 24)}px;background:${q?"#fff4e0":bc+"1f"};border-left-color:${bc}">
+          <small style="color:${bc};font-weight:700"><span style="display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:${bc};color:#fff;text-align:center;margin-right:4px;font-size:11px">${idx+1}</span>${esc(time12(j.time))}–${esc(time12(endTime(j)))}${j.status==="done"?" ✓":""}${bad.has(j.id)?" ⚠️":""}</small><b>${esc(j.clientName)}</b><small>${esc(svcZh(j))}</small></div>`; }).join("")}
+      ${isToday ? (() => { const n = new Date(), m = n.getHours()*60+n.getMinutes(); return m>=h0*60 && m<=h1*60 ? `<div class="tlnow" style="top:${top(m)}px"></div>` : ""; })() : ""}</div>`; };
+  const body = cols.map(colHtml).join("");
+  const times = Array.from({length:h1-h0+1}, (_,i) => `<div style="top:${i*PH}px">${time12(minT((h0+i)*60)).replace(":00","")}</div>`).join("");
+  return `${warn?`<div class="banner" style="background:#fde7e7;border-color:#f5b5b5;color:#9f1239">⚠️ ${warn} jobs overlap (red outline) – tap to edit</div>`:""}
+    <div class="small" style="margin:6px 4px 0">Tap a block to edit · set length in "Edit job → Estimated duration"</div>
+    <div class="tl"><div class="tlg" style="grid-template-columns:44px repeat(${cols.length}, minmax(${cols.length>2?130:0}px, 1fr))">
+      <div></div>${cols.map(c => `<div class="tlh"><i style="background:${c.id==="__none"?"#9aa3b2":crewColor(c.id)}"></i>${esc(c.name)}</div>`).join("")}
+      <div class="tlt" style="height:${H}px">${times}</div>${body}
+    </div></div>
+    ${noTime.length?`<div class="card" style="margin-top:10px"><div class="small">Jobs with no time set</div>${noTime.map(j=>`<div class="row" style="padding:4px 0"><div class="grow">${esc(j.clientName)} · ${esc(crewOf(j.crewId)?.name||"Unassigned")}</div><button class="btn ghost" data-a="editJob" data-id="${j.id}">Edit</button></div>`).join("")}</div>`:""}`;
+}
+
 function jobCard(j){
   const c = S.clients.find(x => x.id===j.clientId) || {};
   if(isCancelled(j)) return `<div class="card job done" style="opacity:.75">
     <div class="row"><div class="time" style="text-decoration:line-through">${esc(time12(j.time))||"--"}</div>
-      <div class="grow"><div class="name" style="text-decoration:line-through">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}</div></div>
+      <div class="grow"><div class="name" style="text-decoration:line-through">${esc(j.clientName)}</div><div class="sub">${esc(svcZh(j))}</div></div>
       <span class="tag red">Cancelled (${j.cancelBy==="us"?"by us":"by client"})</span></div>
     ${j.cancelReason?`<div class="access">Reason: ${esc(j.cancelReason)}</div>`:""}
     <div class="btns">
@@ -336,19 +512,26 @@ function jobCard(j){
     </div></div>`;
   const notes = [c.notes, j.notes].filter(Boolean);
   const done = j.status==="done";
-  return `<div class="card job ${done?"done":""}">
-    <div class="row"><div class="time">${esc(time12(j.time))||"--"}</div>
-      <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svc(j.serviceType)[1])}${j.price?" · "+money(j.price):""}</div></div>
-      ${done?`<span class="tag ok">Done</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">One-off</span>`}</div>
+  return `<div class="card job ${done?"done":""} ${isQuoteJob(j)?"quote":""}">
+    <div class="row"><div class="time">${esc(time12(j.time))||"--"}${j.time?`<div class="small" style="font-weight:400">to ${esc(time12(endTime(j)))}</div>`:""}</div>
+      <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svcZh(j))}</div></div>
+      ${done?`<span class="tag ok">Done</span>`:isQuoteJob(j)?`<span class="tag quote">💬 Quote</span>`:c.recurring?`<span class="tag teal">🔁 ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">One-off</span>`}</div>
     ${j.rescheduledFrom?`<div class="small" style="margin-top:4px">🔁 Moved from ${esc(zhDate(j.rescheduledFrom.slice(0,10)))}</div>`:""}
     ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
     ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
     ${notes.length?`<div class="note">⚠️ Notes: ${notes.map(esc).join("<br>")}</div>`:""}
+    ${j.leaderNote?`<div class="note" style="background:#eef4ff;color:#23407a">📝 Leader note: ${esc(j.leaderNote)}</div>`:""}
+    ${fbNote(j)}
+    ${isCash(j)?`<div class="note" style="background:${j.cashCollected?"#e7f6ec;color:#166534":"#fff7e0;color:#7a5200"}">📌 ${j.price||j.invoice?money(jobAmt(j).total):""}${j.cashCollected?` · ✅${j.cashSettledWith?"（隨 "+esc(zhDate(j.cashSettledWith))+"）":""}${j.cashCollectedBy?"（"+esc(j.cashCollectedBy)+"）":""}`:j.cashDeferred?" · ⏭ 下次":" · 未確認"}${!j.cashCollected&&cashOwed(j).total?`<div>＋上次 ${money(cashOwed(j).total)}</div>`:""}</div>`:""}
     <div class="btns">
       ${j.address?`<a class="btn" href="${mapUrl(j.address)}" target="_blank" rel="noopener">Navigate</a>`:""}
       ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">Call</a>`:""}
       ${j.phone?`<button class="btn teal" data-a="sms" data-id="${j.id}">SMS${j.smsSentAt?" ✓":""}</button>`:""}
       <button class="btn" data-a="toggleDone" data-id="${j.id}">${done?"Undo":"Done ✔"}</button>
+      ${done?`<button class="btn pri" data-a="invoiceJob" data-id="${j.id}">🧾 ${j.invoice?"Invoice #"+esc(j.invoice.no):"Invoice"}</button>`:""}
+      ${done&&isCash(j)?`<button class="btn ghost" data-a="cashJob" data-id="${j.id}">${j.cashCollected?"改回未確認":"📌 確認"}</button>`:""}
+      ${done&&j.phone?`<button class="btn" data-a="fbSmsJob" data-id="${j.id}">📲 Send feedback to client${j.feedbackSmsAt?" ✓":""}</button>`:""}
+      ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="fbJob" data-id="${j.id}">✏️ Log manually</button>`:""}
       ${done||!j.phone?"":`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}" data-a="sendSms" data-id="${j.id}">🚗 Late</a><button class="btn ghost" data-a="lateJob" data-id="${j.id}" title="Add ETA">⏱</button>`}
       ${done?"":`<button class="btn" style="color:#1d4ed8;border-color:#c7d7f5" data-a="rescheduleJob" data-id="${j.id}">Reschedule</button>
       <button class="btn" style="color:#b45309;border-color:#f3d19c" data-a="cancelJob" data-id="${j.id}">Cancel</button>`}
@@ -358,18 +541,22 @@ function jobCard(j){
 
 function clientsView(){
   const q = S.q.toLowerCase();
-  const list = S.clients.filter(c => !q || [c.name,c.address,c.phone].join(" ").toLowerCase().includes(q));
+  const nQ = S.clients.filter(isQuoteClient).length, f = S.cf || "all";
+  const list = S.clients.filter(c => (f==="all" || (f==="quote") === isQuoteClient(c)) && (!q || [c.name,c.address,c.phone].join(" ").toLowerCase().includes(q)))
+    .sort((a,b) => (isQuoteClient(b)?1:0) - (isQuoteClient(a)?1:0));
+  const chip = (k,l) => `<button class="btn ${f===k?"pri":""}" ${k==="quote"&&f!==k?'style="color:#9a4a00;border-color:#f5c98a"':""} data-a="cf" data-id="${k}">${l}</button>`;
   return `<input class="search" placeholder="Search name / address / phone" value="${esc(S.q)}" data-input="q">
-    <div class="small" style="margin:0 4px 8px">${S.clients.length} clients</div>
-    ${list.map(c => `<div class="card">
-      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(svc(c.serviceType)[1])}</div></div>
-        ${c.recurring?`<span class="tag teal">Recurring · ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">One-off</span>`}</div>
+    <div class="btns" style="margin:0 0 8px">${chip("all",`All ${S.clients.length}`)}${chip("client",`✅ Clients ${S.clients.length-nQ}`)}${chip("quote",`💬 Quotes ${nQ}`)}</div>
+    ${list.map(c => `<div class="card ${isQuoteClient(c)?"quote":""}">
+      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(svcZh(c))}${isQuoteClient(c)&&c.createdAt?" · "+esc(zhDate(tsYmd(c.createdAt)))+" enquiry":""}</div></div>
+        ${isQuoteClient(c)?`<span class="tag quote">💬 Quote</span>`:c.recurring?`<span class="tag teal">Recurring · ${esc(freqLabel(c.freqDays))}</span>`:`<span class="tag">One-off</span>`}</div>
       ${c.address?`<div class="addr">📍 ${esc(c.address)}</div>`:""}
       ${c.phone?`<div class="access">📞 ${esc(c.phone)}</div>`:""}
       ${c.accessInfo?`<div class="access">🔑 ${esc(c.accessInfo)}</div>`:""}
       ${c.notes?`<div class="note">⚠️ ${esc(c.notes)}</div>`:""}
       <div class="btns">
-        <button class="btn pri" data-a="jobForClient" data-id="${c.id}">Book</button>
+        <button class="btn pri" data-a="jobForClient" data-id="${c.id}">${isQuoteClient(c)?"Book inspection":"Schedule"}</button>
+        ${isQuoteClient(c)?`<button class="btn" style="color:#166534;border-color:#a7dbb8" data-a="convertClient" data-id="${c.id}">🎉 Won</button>`:""}
         ${c.phone?`<a class="btn" href="tel:${telNum(c.phone)}">Call</a>`:""}
         <button class="btn ghost" data-a="editClient" data-id="${c.id}">Edit</button>
       </div></div>`).join("") || `<div class="empty">No matching clients</div>`}`;
@@ -384,7 +571,7 @@ function remindView(due){
     const diff = daysBetween(t, next);
     const label = overdue ? `Overdue ${-diff} day(s)` : diff===0 ? "Due today" : `Due in ${diff} day(s)`;
     return `<div class="card">
-      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(freqLabel(c.freqDays))} · ${esc(svc(c.serviceType)[1])}</div></div>
+      <div class="row"><div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(freqLabel(c.freqDays))} · ${esc(svcZh(c))}</div></div>
         <span class="tag ${overdue?"red":"teal"}">${label}</span></div>
       <div class="access">Last clean: ${last?zhDate(last):"(none)"} · Due: ${zhDate(next)}</div>
       ${crewOf(crewId)?`<div class="sub">Last crew: ${esc(crewOf(crewId).name)}</div>`:""}
@@ -398,17 +585,36 @@ function settingsView(){
     ${S.crews.map(c => `<div class="card"><div class="row"><i style="width:12px;height:12px;border-radius:6px;background:${crewColor(c.id)}"></i>
       <div class="grow"><div class="name">${esc(c.name)}</div>
       <div class="sub">Leader: ${esc(c.leader||"-")} ${c.leaderPhone?"· "+esc(c.leaderPhone):""}</div>
-      <div class="sub">Members: ${(c.members||[]).map(m=>esc(m.name)).join(", ")||"-"}</div></div>
+      <div class="sub">Members: ${(c.members||[]).map(m=>esc(m.name)).join(", ")||"-"}</div>
+      ${c.membersUpdatedBy?`<div class="small" style="margin-top:4px">Members last updated by ${esc(c.membersUpdatedBy)} (${esc(zhDate((c.membersUpdatedAt||"").slice(0,10)||todayStr()))})</div>`:""}
+      <div class="small" style="margin-top:4px">Crew ID (for leader accounts): <b style="user-select:all;-webkit-user-select:all">${esc(c.id)}</b></div></div>
       <button class="btn ghost" data-a="editCrew" data-id="${c.id}">Edit</button></div></div>`).join("") || `<div class="empty">No crews yet</div>`}
     <h3>SMS template</h3>
     <div class="card"><div class="small">Placeholders: {name} {service} {frequency} {date} {time} {olddate} (reschedule)<br>{frequency} becomes weekly / fortnightly…, blank for one-off clients</div>
       <label>Booking confirmation</label><textarea id="smsTpl" style="min-height:110px">${esc(tplOf("confirm"))}</textarea>
+      <label>Invoice ({invno} number, {total} amount, {bsb} {acc} bank)</label><textarea id="smsTplIV" style="min-height:110px">${esc(tplOf("invoice"))}</textarea>
       <label>Running late (no ETA)</label><textarea id="smsTplLS" style="min-height:110px">${esc(tplOf("late_soft"))}</textarea>
       <label>Running late (with ETA: {delay} min, {eta})</label><textarea id="smsTplLT" style="min-height:110px">${esc(tplOf("late"))}</textarea>
       <label>Reschedule</label><textarea id="smsTplRS" style="min-height:110px">${esc(tplOf("reschedule"))}</textarea>
       <label>Cancellation (client cancelled)</label><textarea id="smsTplCC" style="min-height:110px">${esc(tplOf("cancel_client"))}</textarea>
       <label>Cancellation (we cancelled)</label><textarea id="smsTplCU" style="min-height:110px">${esc(tplOf("cancel_us"))}</textarea>
+      <label>Returning clients: feedback form SMS ({link} = form link, auto-generated)</label><textarea id="smsTplFB" style="min-height:110px">${esc(tplOf("feedback"))}</textarea>
+      <label>New clients (first visit): Google review SMS ({reviewurl} = review link below)</label><textarea id="smsTplRV" style="min-height:110px">${esc(tplOf("review"))}</textarea>
+      <label>End of lease: Google review SMS</label><textarea id="smsTplRVE" style="min-height:110px">${esc(tplOf("review_eol"))}</textarea>
+      <label>Commercial: Google review SMS</label><textarea id="smsTplRVC" style="min-height:110px">${esc(tplOf("review_commercial"))}</textarea>
+      <label>Strata common areas: Google review SMS</label><textarea id="smsTplRVS" style="min-height:110px">${esc(tplOf("review_strata"))}</textarea>
+      <label>Google review link (optional, starts with https://)</label><input id="reviewUrl" type="url" value="${esc(S.settings.reviewUrl||"")}" placeholder="https://g.page/r/...">
       <div class="btns"><button class="btn pri" data-a="saveTpl">Save template</button><button class="btn ghost" data-a="resetTpl">Reset</button></div></div>
+    <h3>Invoice settings</h3>
+    <div class="card">
+      <label style="margin-top:0">Business name</label><input id="invBiz" value="${esc(S.settings.bizName||BIZ.name)}">
+      <label>ABN</label><input id="invAbn" value="${esc(S.settings.abn||BIZ.abn)}">
+      <div class="two"><div><label>BSB</label><input id="invBsb" inputmode="numeric" value="${esc(S.settings.bankBsb||"")}" placeholder="000-000"></div>
+        <div><label>Account No.</label><input id="invAcc" inputmode="numeric" value="${esc(S.settings.bankAcc||"")}"></div></div>
+      <label>Email</label><input id="invEmail" value="${esc(S.settings.invEmail||BIZ.email)}">
+      <label>Next invoice number</label><input id="invNext" type="number" value="${esc(S.settings.nextInvoiceNo||124)}">
+      <div class="small" style="margin-top:8px">Bank details are stored in your protected database, never in the public code.</div>
+      <div class="btns"><button class="btn pri" data-a="saveInvSettings">Save invoice settings</button></div></div>
     <h3>Backup</h3>
     <div class="card"><div class="sub">Export all clients, jobs and crews to a file. Recommended monthly.</div>
       <div class="sub" style="margin-top:4px">Last backup: ${S.settings.lastBackupAt ? zhDate(S.settings.lastBackupAt.slice(0,10)) : "never"}</div>
@@ -417,7 +623,7 @@ function settingsView(){
     <div class="card"><div class="sub">Logged in as: ${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">Log out</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">Reset demo data</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Demo · v2.5</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.2</div>`;
 }
 
 
@@ -447,14 +653,14 @@ function firstServed(){ // 每位客戶第一次「完成」工作的日期
 }
 function kpiView(from, to){
   const len = daysBetween(from, to) + 1, pFrom = addDays(from, -len), pTo = addDays(from, -1);
-  const added = (a,b) => S.clients.filter(c => { const d = tsYmd(c.createdAt); return d>=a && d<=b; });
+  const added = (a,b) => S.clients.filter(c => { if(isQuoteClient(c)) return false; const d = tsYmd(c.convertedAt || c.createdAt); return d>=a && d<=b; });
   const nNew = added(from,to), nPrev = added(pFrom,pTo);
   const fs = firstServed(), firstNow = Object.values(fs).filter(d => d>=from && d<=to).length;
   const done = S.jobs.filter(j => j.status==="done" && j.date>=from && j.date<=to);
   const donePrev = S.jobs.filter(j => j.status==="done" && j.date>=pFrom && j.date<=pTo);
-  const rev = done.reduce((s,j)=>s+(Number(j.price)||0),0), revPrev = donePrev.reduce((s,j)=>s+(Number(j.price)||0),0);
+  const rev = sumAmt(done).total, revPrev = sumAmt(donePrev).total;
   const priced = done.filter(j=>j.price).length;
-  const recurring = S.clients.filter(c=>c.recurring).length;
+  const recurring = S.clients.filter(c=>c.recurring && !isQuoteClient(c)).length;
   const delta = (a,b) => { if(!b) return a? `<span style="color:var(--ok)">▲ new</span>` : `<span class="small">—</span>`;
     const p = Math.round((a-b)/b*100); return p>=0 ? `<span style="color:var(--ok)">▲ ${p}%</span>` : `<span style="color:var(--red)">▼ ${-p}%</span>`; };
   const tile = (label, val, sub) => `<div class="card" style="flex:1;min-width:44%;margin:0"><div class="small">${label}</div><div style="font-size:24px;font-weight:700;color:var(--navy)">${val}</div><div class="small">${sub}</div></div>`;
@@ -470,54 +676,63 @@ function kpiView(from, to){
     <div style="display:flex;flex-wrap:wrap;gap:8px">
       ${tile("New clients", nNew.length, `${delta(nNew.length, nPrev.length)} · prev ${nPrev.length}`)}
       ${tile("First service", firstNow, "Clients cleaned for the first time")}
-      ${tile("Revenue growth", delta(rev, revPrev), `prev ${money(revPrev)}`)}
-      ${tile("Avg job value", priced? money(rev/priced) : "—", `${recurring} recurring clients`)}
+      ${tile("Jobs done", done.length, `${delta(done.length, donePrev.length)} · prev ${donePrev.length}`)}
+      ${tile("Total clients", S.clients.filter(c=>!isQuoteClient(c)).length, `Recurring ${recurring} · One-off ${S.clients.filter(c=>!isQuoteClient(c)).length-recurring}`)}
+      ${(() => { const qs = S.clients.filter(isQuoteClient).length, won = S.clients.filter(c => c.convertedAt && tsYmd(c.convertedAt)>=from && tsYmd(c.convertedAt)<=to).length;
+        return tile("💬 Open quotes", qs, `Won this period: ${won}`); })()}
       ${(() => { const cx = S.jobs.filter(j => isCancelled(j) && j.date>=from && j.date<=to); const a = cx.filter(j=>j.cancelBy!=="us").length;
         return tile("Cancellations", cx.length, `by client ${a} · by us ${cx.length-a}`); })()}
     </div>
     ${nNew.length ? `<div class="card" style="margin-top:10px"><div class="name" style="margin-bottom:4px">New clients this period (${nNew.length})</div>
-      ${nNew.sort((a,b)=>tsYmd(b.createdAt).localeCompare(tsYmd(a.createdAt))).map(c => `<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><div class="grow"><div>${esc(c.name)}</div><div class="small">${zhDate(tsYmd(c.createdAt))} · ${esc(svc(c.serviceType)[1])}${c.source?" · "+esc(c.source):""}</div></div>${c.recurring?`<span class="tag teal">Recurring</span>`:`<span class="tag">One-off</span>`}</div>`).join("")}</div>` : ""}
-    ${srcHtml ? `<div class="card"><div class="name" style="margin-bottom:4px">New client sources</div>${srcHtml}</div>` : ""}
+      ${nNew.sort((a,b)=>tsYmd(b.createdAt).localeCompare(tsYmd(a.createdAt))).map(c => `<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><div class="grow"><div>${esc(c.name)}</div><div class="small">${zhDate(tsYmd(c.createdAt))} · ${esc(svcZh(c))}${c.source?" · "+esc(c.source):""}</div></div>${c.recurring?`<span class="tag teal">Recurring</span>`:`<span class="tag">One-off</span>`}</div>`).join("")}</div>` : ""}
+    ${srcHtml ? `<div class="card"><div class="name" style="margin-bottom:4px">New client sources (this period)</div>${srcHtml}</div>` : ""}
+    ${(() => { const by = (key, list) => { const m = {}; list.forEach(c => { const k = (c[key]||"").trim(); if(k) m[k] = (m[k]||0)+1; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]); };
+      const bar = (rows) => { const mx = Math.max(1, ...rows.map(r=>r[1])); return rows.map(([k,n]) => `<div class="row" style="padding:3px 0"><div style="width:42%" class="small">${esc(k)}</div><div class="grow"><div style="height:12px;border-radius:6px;background:var(--teal);width:${Math.max(n/mx*100,6)}%"></div></div><div style="width:28px;text-align:right;font-weight:600">${n}</div></div>`).join(""); };
+      const ref = by("referredBy", S.clients), refNow = by("referredBy", nNew), src = by("source", S.clients), none = S.clients.filter(c=>!c.source).length;
+      return `<div class="card"><div class="name" style="margin-bottom:6px">🤝 Referred by (all clients)</div>
+          ${ref.length ? bar(ref) : `<div class="small">No referrers yet. Add one in "Clients → Edit → Referred by".</div>`}
+          ${refNow.length ? `<div class="small" style="margin-top:8px">This period: ${refNow.map(([k,n])=>esc(k)+" "+n).join(", ")}</div>` : ""}</div>
+        <div class="card"><div class="name" style="margin-bottom:6px">📍 All client sources</div>${src.length ? bar(src) : ""}${none?`<div class="small" style="margin-top:4px">No source: ${none}</div>`:""}</div>`; })()}
     <div class="card"><div class="name" style="margin-bottom:6px">New clients – last 6 months</div>${trend}</div>`;
 }
 function reportView(){
   const [from,to] = rpRange(), t = todayStr();
   const done = rpJobs();
   const pending = S.jobs.filter(j => j.status!=="done" && !isCancelled(j) && j.date>=from && j.date<=to && j.date<t);
-  const total = done.reduce((s,j)=>s+(Number(j.price)||0),0), gst = total/11, noPrice = done.filter(j=>!j.price).length;
+  const {total, gst} = sumAmt(done), noPrice = done.filter(j=>!j.price && !j.invoice).length;
   const chip = (k,l) => `<button class="btn ${S.rp===k?"pri":""}" data-a="rp" data-id="${k}">${l}</button>`;
-  const byCrew = S.crews.map(c => { const l = done.filter(j=>j.crewId===c.id); return {c, n:l.length, sum:l.reduce((s,j)=>s+(Number(j.price)||0),0)}; }).filter(x=>x.n);
-  const bySvc = SERVICES.map(sv => { const l = done.filter(j=>(j.serviceType||"other")===sv[0]); return {sv, n:l.length, sum:l.reduce((s,j)=>s+(Number(j.price)||0),0)}; }).filter(x=>x.n);
+  const byCrew = S.crews.map(c => { const l = done.filter(j=>j.crewId===c.id); return {c, n:l.length, sum:sumAmt(l).total}; }).filter(x=>x.n);
+  const bySvc = SERVICES.map(sv => { const l = done.filter(j=>(j.serviceType||"other")===sv[0]); return {sv, n:l.length, sum:sumAmt(l).total}; }).filter(x=>x.n);
   let rows = "", lastD = "";
   done.forEach(j => {
     if(j.date!==lastD){ rows += `<div class="small" style="margin:12px 4px 6px;font-weight:600">${zhDate(j.date)}</div>`; lastD = j.date; }
     rows += `<div class="card" style="padding:10px 12px"><div class="row"><div class="grow"><div class="name">${esc(j.clientName)}</div>
-      <div class="sub">${esc(time12(j.time))} · ${esc(svc(j.serviceType)[1])} · ${esc(crewOf(j.crewId)?.name||"Unassigned")}</div></div>
-      <div class="name">${j.price?money(j.price):`<span class="tag red">No price</span>`}</div>
-      <button class="btn ghost" data-a="editJob" data-id="${j.id}">Edit</button></div></div>`;
+      <div class="sub">${esc(time12(j.time))} · ${esc(svcZh(j))} · ${esc(crewOf(j.crewId)?.name||"Unassigned")}</div></div>
+      <button class="btn ghost" data-a="editJob" data-id="${j.id}">Edit</button>
+      <button class="btn ${j.invoice?"ghost":""}" data-a="invoiceJob" data-id="${j.id}">🧾${j.invoice?"#"+esc(j.invoice.no):""}</button></div></div>`;
   });
   return `<div class="btns" style="margin-top:0">${chip("week","This week")}${chip("lastweek","Last week")}${chip("month","This month")}${chip("lastmonth","Last month")}${chip("custom","Custom")}</div>
     ${S.rp==="custom"?`<div class="two"><div><label>From</label><input type="date" value="${from}" data-change="rpFrom"></div><div><label>To</label><input type="date" value="${to}" data-change="rpTo"></div></div>`:""}
     <div class="small" style="margin:10px 4px">${zhDate(from)} – ${zhDate(to)}</div>
     ${kpiView(from, to)}
-    <h3>💰 Revenue</h3>
-    <div class="card" style="background:var(--navy);color:#fff">
-      <div class="small" style="color:#b9c4d6">Revenue (inc GST)</div>
-      <div style="font-size:30px;font-weight:700">${money(total)}</div>
-      <div class="row" style="margin-top:6px;font-size:14px"><div class="grow">Ex GST ${money(total-gst)}</div><div>GST ${money(gst)}</div></div>
-      <div style="font-size:14px;margin-top:4px">${done.length} jobs completed</div></div>
-    ${noPrice?`<div class="note">${noPrice} completed job(s) have no price – tap Edit to add it.</div>`:""}
+    <div class="card" style="background:var(--navy);color:#fff"><div style="font-size:30px;font-weight:700">${done.length}</div><div class="small" style="color:#b9c4d6">jobs completed</div></div>
     ${pending.length?`<div class="banner" style="margin-top:8px">⏳ ${pending.length} past job(s) not marked as done</div>`:""}
-    ${byCrew.length?`<h3>By crew</h3><div class="card">${byCrew.map(x=>`<div class="row" style="padding:4px 0"><i style="width:10px;height:10px;border-radius:5px;background:${crewColor(x.c.id)}"></i><div class="grow">${esc(x.c.name)}(${x.n})</div><b>${money(x.sum)}</b></div>`).join("")}</div>`:""}
-    ${bySvc.length?`<h3>By service</h3><div class="card">${bySvc.map(x=>`<div class="row" style="padding:4px 0"><div class="grow">${esc(x.sv[1])}(${x.n})</div><b>${money(x.sum)}</b></div>`).join("")}</div>`:""}
+    ${byCrew.length?`<h3>By crew</h3><div class="card">${byCrew.map(x=>`<div class="row" style="padding:4px 0"><i style="width:10px;height:10px;border-radius:5px;background:${crewColor(x.c.id)}"></i><div class="grow">${esc(x.c.name)}</div><b>${x.n}</b></div>`).join("")}</div>`:""}
+    ${bySvc.length?`<h3>By service</h3><div class="card">${bySvc.map(x=>`<div class="row" style="padding:4px 0"><div class="grow">${esc(x.sv[1])}</div><b>${x.n}</b></div>`).join("")}</div>`:""}
+    ${(() => { const fb = done.filter(j=>j.feedbackRating||j.feedbackText); if(!fb.length) return "";
+      const rated = fb.filter(j=>Number(j.feedbackRating)>0), avg = rated.length ? rated.reduce((a,j)=>a+Number(j.feedbackRating),0)/rated.length : 0;
+      const ac = {}; fb.forEach(j => (j.feedbackAreas||[]).forEach(a => ac[a] = (ac[a]||0)+1)); const acl = Object.entries(ac).sort((a,b)=>b[1]-a[1]);
+      return `<h3>⭐ Client feedback</h3><div class="card"><div class="name">${rated.length?avg.toFixed(1)+" / 5 "+stars(Math.round(avg)):""}(${fb.length})</div>
+        ${acl.length?`<div class="note" style="margin:6px 0">👎 Most flagged areas: ${acl.map(([a,n])=>esc(fbAreaZh(a))+" ×"+n).join(", ")}</div>`:""}
+        ${fb.slice().reverse().slice(0,20).map(j=>`<div style="padding:6px 0;border-top:1px solid #eee"><b>${esc(j.clientName)}</b> <span class="small">${esc(zhDate(j.date))} · ${esc(crewOf(j.crewId)?.name||"")}</span><div>${stars(j.feedbackRating)} ${esc(j.feedbackText||"")}</div></div>`).join("")}</div>`; })()}
     <h3>Completed jobs</h3>${rows || `<div class="empty">No completed jobs in this period</div>`}
-    ${done.length?`<div style="height:10px"></div><button class="btn pri full" data-a="exportCsv">Export CSV (for accountant / Xero)</button>`:""}`;
+    ${done.length?`<div style="height:10px"></div><button class="btn pri full" data-a="exportCsv">Export CSV</button>`:""}`;
 }
 function exportCsv(){
   const done = rpJobs(), [from,to] = rpRange();
-  const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
-  const lines = [["Date","Time","Client","Address","Service","Crew","Total inc GST","GST","Ex GST"].map(q).join(",")];
-  done.forEach(j => { const p = Number(j.price)||0; lines.push([j.date, j.time, j.clientName, j.address, svc(j.serviceType)[2], crewOf(j.crewId)?.name||"", p.toFixed(2), (p/11).toFixed(2), (p-p/11).toFixed(2)].map(q).join(",")); });
+  const q = csvCell;
+  const lines = [["Date","Time","Client","Address","Service","Crew","Invoice No"].map(q).join(",")];
+  done.forEach(j => { lines.push([j.date, j.time, j.clientName, j.address, svcEn(j), crewOf(j.crewId)?.name||"", j.invoice?.no||""].map(q).join(",")); });
   saveFile(`MSJ_completed_${from}_to_${to}.csv`, "﻿"+lines.join("\n"), "text/csv");
 }
 // iPhone：優先用分享選單（可存到「檔案」）；不支援時改用下載
@@ -541,9 +756,9 @@ async function backupAll(){
   } catch(e){ console.error(e); toast("Backup failed: "+(e.code||e.message)); }
 }
 function backupClientsCsv(){
-  const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
-  const lines = [["Name","Phone","Address","Service","Type","Frequency (days)","Default price","Last service","Source","Access","Notes"].map(q).join(",")];
-  S.clients.forEach(c => lines.push([c.name,c.phone,c.address,svc(c.serviceType)[2],c.recurring?"Recurring":"One-off",c.freqDays||"",c.price||"",c.lastServiceDate||"",c.source||"",c.accessInfo,c.notes].map(q).join(",")));
+  const q = csvCell;
+  const lines = [["Name","Phone","Address","Service","Type","Frequency (days)","Last service","Source","Referred by","Access","Notes"].map(q).join(",")];
+  S.clients.forEach(c => lines.push([c.name,c.phone,c.address,svcEn(c),c.recurring?"Recurring":"One-off",c.freqDays||"",c.lastServiceDate||"",c.source||"",c.referredBy||"",c.accessInfo,c.notes].map(q).join(",")));
   saveFile(`MSJ_clients_${todayStr()}.csv`, "﻿"+lines.join("\n"), "text/csv");
 }
 
@@ -562,10 +777,15 @@ function jobForm(j = {}){
     <select name="clientId" data-change="pickClient"><option value="">— Select client —</option>${S.clients.map(c=>opt(c.id,c.name,j.clientId)).join("")}</select>
     <div class="two"><div><label>Date *</label><input name="date" type="date" value="${esc(j.date||S.date)}"></div>
       <div><label>Time</label><input name="time" type="time" value="${esc(j.time||"09:00")}"></div></div>
+    ${(() => { const d = Number(j.duration)||0, hh = Math.floor(d), mm = Math.round((d-hh)*60);
+      return `<label>Estimated duration (leave both blank = auto)</label><div class="two">
+        <div><select name="durH"><option value="">— hours —</option>${Array.from({length:13},(_,i)=>opt(String(i), i+" h", d?String(hh):"")).join("")}</select></div>
+        <div><select name="durM"><option value="">— minutes —</option>${[0,15,30,45].map(m=>opt(String(m), m+" min", d?String(mm):"")).join("")}</select></div></div>
+        <div class="small" style="margin-top:2px">Auto estimate: ${esc(hrsLabel(durOf({...j, duration:0})))}</div>`; })()}
     <label>Crew *</label>
     <select name="crewId"><option value="">— Select crew —</option>${S.crews.map(c=>opt(c.id,`${c.name} (${c.leader||""})`,j.crewId)).join("")}</select>
-    <div class="two"><div><label>Service</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],j.serviceType||"regular")).join("")}</select></div>
-      <div><label>Price $ (inc GST)</label><input name="price" type="number" inputmode="decimal" step="0.01" value="${esc(j.price||"")}"></div></div>
+    <label>Service</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],j.serviceType||"regular")).join("")}</select>
+    ${addonBoxes(j, "Add-ons this time (tap to select)", addonHint(S.clients.find(x=>x.id===j.clientId)))}
     <label>Address</label><input name="address" value="${esc(j.address)}">
     <label>Phone</label><input name="phone" type="tel" value="${esc(j.phone)}">
     <label>Notes for this job (visible to crew)</label><textarea name="notes">${esc(j.notes)}</textarea>
@@ -581,11 +801,12 @@ function clientForm(c = {}){
   const fd = Number(c.freqDays)||14; const custom = !FREQS.some(f=>f[0]===fd);
   openSheet(`${sheetHead(isNew?"New client":"Edit client")}
   <form id="f" onsubmit="return false">
+    <label>Client status</label><select name="status">${opt("client","✅ Client",isQuoteClient(c)?"quote":"client")}${opt("quote","💬 Quote (not won yet)",isQuoteClient(c)?"quote":"client")}</select>
     <label>Name / company *</label><input name="name" value="${esc(c.name)}">
     <label>Phone</label><input name="phone" type="tel" value="${esc(c.phone)}">
     <label>Address</label><input name="address" value="${esc(c.address)}">
-    <div class="two"><div><label>Service</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],c.serviceType||"regular")).join("")}</select></div>
-      <div><label>Default price $ (inc GST)</label><input name="price" type="number" inputmode="decimal" step="0.01" value="${esc(c.price||"")}"></div></div>
+    <label>Service</label><select name="serviceType">${SERVICES.map(s=>opt(s[0],s[1],c.serviceType||"regular")).join("")}</select>
+    ${addonBoxes(c, "Usual add-ons (not auto-selected – shown as a reminder)")}
     <label>Type</label><select name="recurring" data-change="toggleFreq">${opt("0","One-off",c.recurring?"1":"0")}${opt("1","Recurring",c.recurring?"1":"0")}</select>
     <div id="freqBox" style="display:${c.recurring?"block":"none"}">
       <div class="two"><div><label>Frequency</label><select name="freq" data-change="toggleFreq">${FREQS.map(f=>opt(f[0],f[1],custom?"":fd)).join("")}${opt("custom","Custom (days)",custom?"custom":"")}</select></div>
@@ -593,6 +814,8 @@ function clientForm(c = {}){
       <label>Last clean date (first time only – auto-updated after)</label><input name="lastServiceDate" type="date" value="${esc(c.lastServiceDate)}">
     </div>
     <label>Client source (for KPI)</label><select name="source">${SOURCES.map(x=>opt(x, x||"— Not set —", c.source||"")).join("")}</select>
+    <label>Referred by (optional: friend, agency, existing client)</label><input name="referredBy" maxlength="60" value="${esc(c.referredBy||"")}" list="refList" placeholder="e.g. Mrs Lee, Ray White Epping">
+    <datalist id="refList">${[...new Set(S.clients.map(x=>(x.referredBy||"").trim()).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
     <label>Key / access</label><input name="accessInfo" value="${esc(c.accessInfo)}" placeholder="e.g. lockbox 1234, fob from manager">
     <label>Client notes (shown to crew on every job)</label><textarea name="notes" placeholder="e.g. pets, allergies, special requests">${esc(c.notes)}</textarea>
     <div style="height:14px"></div>
@@ -641,6 +864,269 @@ function lateForm(j){
   </form>`);
   $("#f").elements.msg.value = lateMsg(j); syncSmsLink();
 }
+
+/* ---------------- 發票 ---------------- */
+const BIZ = {name:"MSJ Spotless Solution Pty Ltd", abn:"44 684 703 526", email:"service@msjspotlesssolution.com.au"};
+const INV_DESC = {regular:"Regular cleaning", deep:"Deep cleaning", eol:"End of lease cleaning", commercial:"Commercial cleaning",
+  strata:"Strata cleaning", ndis:"Aged care / NDIS cleaning", carpet:"Carpet cleaning", other:"Cleaning"};
+const r2 = n => Math.round((Number(n)||0)*100)/100;
+// 依模式算出 未稅 / GST / 總額
+const gstSplit = (amt, mode) => { const a = r2(amt);
+  if(mode==="ex"){ const gst = r2(a*0.1); return {ex:a, gst, total:r2(a+gst)}; }
+  const gst = r2(a/11); return {ex:r2(a-gst), gst, total:a}; };
+// 工作價格一律是「未稅」，GST 外加 10%；有開發票就以發票金額為準
+const jobAmt = j => j.invoice ? invAmounts(j.invoice) : isCash(j) ? (p => ({ex:p, gst:0, total:p}))(r2(Number(j.price)||0)) : gstSplit(Number(j.price)||0, j.priceMode==="inc" ? "inc" : "ex");
+const sumAmt = list => list.reduce((a,j) => { const x = jobAmt(j); return {ex:r2(a.ex+x.ex), gst:r2(a.gst+x.gst), total:r2(a.total+x.total)}; }, {ex:0,gst:0,total:0});
+const invAmounts = inv => { const total = r2(inv.total); const gst = inv.gst ?? r2(total/11); return {total, gst, ex: inv.ex ?? r2(total-gst)}; };
+const dmy = s => { if(!s) return ""; const [y,m,d] = String(s).split("-"); return esc(`${d}/${m}/${y}`); };
+function invoiceForm(j){
+  const c = S.clients.find(x=>x.id===j.clientId) || {};
+  const inv = j.invoice || {};
+  const no = inv.no || (Number(S.settings.nextInvoiceNo)||124);
+  const noBank = !S.settings.bankBsb || !S.settings.bankAcc;
+  const mode = inv.gstMode || (j.priceMode==="inc" ? "inc" : "ex");
+  const amt = inv.no ? (mode==="ex" ? inv.ex : inv.total) : (j.price || "");
+  openSheet(`${sheetHead(inv.no ? `Edit invoice #${esc(inv.no)}` : "🧾 New invoice")}
+  <form id="f" onsubmit="return false" data-defno="${esc(no)}" data-isnew="${inv.no?0:1}">
+    ${noBank?`<div class="note" style="margin-top:4px">Bank BSB and account are not set yet, so payment details will be blank. Add them once in Settings → Invoice settings.</div>`:""}
+    <div class="two"><div><label>Invoice no.</label><input name="no" type="number" inputmode="numeric" value="${esc(no)}"></div>
+      <div><label>Invoice date</label><input name="date" type="date" value="${esc(inv.date||todayStr())}"></div></div>
+    <label>TO (company or client name)</label><input name="to" value="${esc(inv.to ?? (c.billingName || j.clientName || ""))}">
+    <label>Address</label><input name="addr" value="${esc(inv.addr ?? (j.address || ""))}">
+    <label>Description (printed on invoice)</label><input name="desc" value="${esc(inv.desc ?? [(INV_DESC[j.serviceType] || "Cleaning"), ...addonsOf(j).map(a=>ADDONS.find(d=>d[0]===a)[3])].join(" + "))}">
+    <label>Amount type</label><select name="gstMode" data-change="invCalc">${opt("ex","Ex GST, add 10% GST (default)",mode)}${opt("inc","GST-inclusive total",mode)}</select>
+    <label id="amtLabel">${mode==="ex"?"Amount $ (ex GST)":"Amount $ (inc GST)"}</label><input name="total" type="number" step="0.01" inputmode="decimal" value="${esc(amt)}" data-input="invCalc">
+    <div class="note" id="invCalc" style="background:#eef4ff;color:#23407a"></div>
+    <label style="display:flex;align-items:center;gap:8px;color:var(--txt);font-size:15px"><input type="checkbox" name="showDate" ${inv.showDate===false?"":"checked"} style="width:auto"> Show service date in QTY column (${dmy(j.date)})</label>
+    <div style="height:14px"></div>
+    <button class="btn pri full" data-a="makeInvoice" data-id="${j.id}">${inv.no?"Save & preview":"Create invoice"}</button>
+  </form>`);
+  CHANGE.invCalc();
+}
+function invoiceHtml(inv){
+  const {total, gst, ex} = invAmounts(inv);
+  const st = S.settings;
+  return `<div class="inv">
+    <div class="invTitle">TAX INVOICE / STATEMENT</div><div class="invSub">Original</div><div class="invRule"></div>
+    <div class="invRow"><div><b>Invoice No:</b> ${esc(inv.no)}</div><div><b>Date:</b> ${dmy(inv.date)}</div></div>
+    <table class="invParty">
+      <tr><td class="lab">TO</td><td>${esc(inv.to)}${inv.addr?"<br>"+esc(inv.addr):""}</td></tr>
+      <tr><td class="lab" style="padding-top:10px">FROM</td><td style="padding-top:10px"><b>${esc(st.bizName||BIZ.name)}</b></td></tr>
+      <tr><td class="lab">ABN (Supplier)</td><td>${esc(st.abn||BIZ.abn)}</td></tr></table>
+    <div class="invHr"></div>
+    <table class="invTbl"><thead><tr><th style="width:17%">QTY</th><th style="width:31%">DESCRIPTION</th><th style="width:18%">PRICE</th><th style="width:15%">GST</th><th>TOTAL</th></tr></thead>
+      <tbody><tr><td>${inv.showDate&&inv.serviceDate?`<b>Service date</b><br>${dmy(inv.serviceDate)}`:""}</td><td>${esc(inv.desc)}</td>
+      <td class="r">${moneyD(ex)}</td><td class="r">${moneyD(gst)}</td><td class="r">${moneyD(total)}</td></tr></tbody></table>
+    <table class="invSum">
+      <tr><td><b>Total (excl. GST)</b></td><td class="r">${moneyD(ex)}</td></tr>
+      <tr><td><b>GST (1/11 of total)</b></td><td class="r">${moneyD(gst)}</td></tr>
+      <tr class="bar"><td>TOTAL INCLUSIVE OF GST</td><td class="r">${moneyD(total)}</td></tr></table>
+    <div class="invHr" style="margin-top:44px"></div>
+    <div class="invPayH">Payment Details</div>
+    <table class="invPay">
+      <tr><td class="lab">Business Name:</td><td>${esc(st.bizName||BIZ.name)}</td></tr>
+      <tr><td class="lab">BSB:</td><td>${esc(st.bankBsb||"")}</td></tr>
+      <tr><td class="lab">Account Number:</td><td>${esc(st.bankAcc||"")}</td></tr>
+      <tr><td class="lab">Email:</td><td>${esc(st.invEmail||BIZ.email)}</td></tr></table>
+  </div>`;
+}
+
+/* ---------------- 發票 PDF（直接產生 PDF 檔，可分享給客戶） ---------------- */
+function buildInvoicePdf(inv){
+  const W = 595.28, H = 841.89, M = 48, CW = W - 2*M;
+  const ops = [];
+  const cx = document.createElement("canvas").getContext("2d");
+  const clean = t => String(t ?? "").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/[^\x20-\x7E\xA0-\xFF]/g,"?");
+  const tw = (t, size, bold) => { cx.font = `${bold?"bold ":""}${size}px Helvetica, Arial, sans-serif`; return cx.measureText(clean(t)).width; };
+  const ps = t => "(" + clean(t).replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)") + ")";
+  const f = n => n.toFixed(2);
+  const NAVY = [0.141,0.204,0.302], BLUE = [0.231,0.435,0.847], GREY = [0.6,0.6,0.6], LIGHT = [0.96,0.96,0.96], WHITE = [1,1,1], BLACK = [0,0,0];
+  const text = (x, y, t, size, o = {}) => { const bold = !!o.bold, col = o.color || BLACK; let xx = x; const w = tw(t, size, bold);
+    if(o.align === "right") xx = x - w; if(o.align === "center") xx = x - w/2;
+    ops.push(`BT /${bold?"F2":"F1"} ${size} Tf ${col.join(" ")} rg ${f(xx)} ${f(H-y)} Td ${ps(t)} Tj ET`); };
+  const rect = (x, y, w, h, fill, stroke) => { let o = "q "; if(fill) o += `${fill.join(" ")} rg `; if(stroke) o += `${stroke.join(" ")} RG 0.75 w `;
+    o += `${f(x)} ${f(H-y-h)} ${f(w)} ${f(h)} re ${fill&&stroke?"B":fill?"f":"S"} Q`; ops.push(o); };
+  const hline = (y, col, lw) => ops.push(`q ${col.join(" ")} RG ${lw} w ${f(M)} ${f(H-y)} m ${f(W-M)} ${f(H-y)} l S Q`);
+  const wrap = (t, size, bold, maxW) => { const words = clean(t).split(" "); const lines = []; let cur = "";
+    for(const w of words){ const tryS = cur ? cur + " " + w : w; if(tw(tryS, size, bold) <= maxW || !cur) cur = tryS; else { lines.push(cur); cur = w; } }
+    if(cur) lines.push(cur); return lines.length ? lines : [""]; };
+
+  const st = S.settings, {total, gst, ex} = invAmounts(inv);
+  // 標題
+  text(W/2, 72, "TAX INVOICE / STATEMENT", 22, {bold:true, align:"center"});
+  text(W/2, 84, "Original", 8, {color:[0.35,0.35,0.35], align:"center"});
+  hline(90, BLACK, 1.5);
+  // 發票號碼 / 日期
+  text(M, 114, "Invoice No:", 10, {bold:true}); text(M + tw("Invoice No: ", 10, true), 114, String(inv.no), 10);
+  const dv = dmy(inv.date); text(W-M, 114, dv, 10, {align:"right"}); text(W-M - tw(dv,10) - 4, 114, "Date:", 10, {bold:true, align:"right"});
+  // TO / FROM / ABN
+  const VX = M + 92;
+  text(M, 142, "TO", 8.5, {color:GREY}); text(VX, 142, inv.to, 10);
+  if(inv.addr) text(VX, 156, inv.addr, 10);
+  text(M, 180, "FROM", 8.5, {color:GREY}); text(VX, 180, st.bizName||BIZ.name, 10, {bold:true});
+  text(M, 197, "ABN (Supplier)", 8.5, {color:GREY}); text(VX, 197, st.abn||BIZ.abn, 10);
+  hline(220, [0.87,0.87,0.87], 0.75);
+  // 表格
+  const cols = [0.17, 0.31, 0.18, 0.15, 0.19].map(p => p*CW); const xs = [M]; cols.forEach(c => xs.push(xs[xs.length-1] + c));
+  const TY = 248, HH = 26;
+  ["QTY","DESCRIPTION","PRICE","GST","TOTAL"].forEach((h,i) => { rect(xs[i], TY, cols[i], HH, NAVY, BLUE); text(xs[i]+6, TY+17, h, 8.5, {bold:true, color:WHITE}); });
+  const dl = wrap(inv.desc, 9.5, false, cols[1]-12); const showD = inv.showDate && inv.serviceDate;
+  const RH = Math.max(36, (Math.max(dl.length, showD?2:1))*12 + 18), RB = TY + HH + RH - 8;
+  cols.forEach((c,i) => rect(xs[i], TY+HH, c, RH, LIGHT, BLUE));
+  if(showD){ text(xs[0]+6, RB-12, "Service date", 9.5, {bold:true}); text(xs[0]+6, RB, dmy(inv.serviceDate), 9.5); }
+  dl.forEach((l,i) => text(xs[1]+6, RB - (dl.length-1-i)*12, l, 9.5));
+  text(xs[3]-6, RB, moneyD(ex), 9.5, {align:"right"}); text(xs[4]-6, RB, moneyD(gst), 9.5, {align:"right"}); text(xs[5]-6, RB, moneyD(total), 9.5, {align:"right"});
+  // 合計
+  const SX = W - M - CW*0.64; let sy = TY + HH + RH + 26;
+  text(SX+8, sy, "Total (excl. GST)", 9.5, {bold:true}); text(W-M-8, sy, moneyD(ex), 9.5, {align:"right"}); sy += 22;
+  text(SX+8, sy, "GST (1/11 of total)", 9.5, {bold:true}); text(W-M-8, sy, moneyD(gst), 9.5, {align:"right"}); sy += 10;
+  rect(SX, sy, W-M-SX, 24, NAVY, null); text(SX+8, sy+16, "TOTAL INCLUSIVE OF GST", 9.5, {bold:true, color:WHITE}); text(W-M-8, sy+16, moneyD(total), 9.5, {bold:true, color:WHITE, align:"right"});
+  // 付款資料
+  let py = sy + 24 + 44; hline(py, [0.87,0.87,0.87], 0.75); py += 30;
+  text(M, py, "Payment Details", 11, {bold:true}); py += 22;
+  [["Business Name:", st.bizName||BIZ.name], ["BSB:", st.bankBsb||""], ["Account Number:", st.bankAcc||""], ["Email:", st.invEmail||BIZ.email]]
+    .forEach(([k,v]) => { text(M, py, k, 8.5, {bold:true, color:[0.67,0.67,0.67]}); text(M+105, py, v, 9.5); py += 18; });
+
+  // 組成 PDF 檔
+  const content = ops.join("\n");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`,
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    `<< /Title ${ps("MSJ Tax Invoice " + inv.no)} /Producer (MSJ Schedule) >>`
+  ];
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o,i) => { offs.push(out.length); out += `${i+1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length+1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10,"0") + " 00000 n \n").join("");
+  out += `trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info ${objs.length} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const bytes = new Uint8Array(out.length); for(let i=0;i<out.length;i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+  return bytes;
+}
+async function shareInvoicePdf(j){
+  const inv = j.invoice;
+  if(/[^\x00-\xFF]/.test([inv.to, inv.addr, inv.desc].join(""))){ toast("Invoice contains non-Latin text – using print to PDF"); return A.printInvoice(); }
+  const name = `MSJ_TaxInvoice_${inv.no}.pdf`;
+  const file = new File([buildInvoicePdf(inv)], name, {type:"application/pdf"});
+  const text = buildSms(j, j.date, j.time, "invoice");
+  const mark = () => api.update("jobs", j.id, {invoiceSentAt: new Date().toISOString()}).catch(()=>{});
+  try {
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], text}); mark(); return; }
+  } catch(e){ if(e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast("PDF downloaded");
+}
+function showInvoice(inv, jobId){
+  let v = $("#invView");
+  if(!v){ v = document.createElement("div"); v.id = "invView"; document.body.appendChild(v); }
+  v.dataset.job = jobId;
+  v.innerHTML = `<div class="invBar"><button class="btn" data-a="closeInvoice">Close</button><button class="btn" data-a="editInvoice">Edit</button>
+    <span class="grow"></span>${S.jobs.find(x=>x.id===jobId)?.phone?`<button class="btn" data-a="smsInvoice">📱 Text</button>`:""}<button class="btn pri" data-a="sharePdf">📤 Send PDF</button></div>
+    <div class="invPaper">${invoiceHtml(inv)}</div>
+    <div class="small invHint">📤 Send PDF: choose Messages → enter the client's number – <b>the PDF and a message go together</b>. You can also choose Mail or Save to Files.<br>📱 Text: sends the invoice number, amount and payment details only (client's number pre-filled).<br><span style="text-decoration:underline" data-a="printInvoice">Save PDF via print instead</span></div>`;
+  v.style.display = "block"; v.scrollTop = 0; document.body.classList.add("printing-inv");
+}
+function closeInvoice(){ const v = $("#invView"); if(v) v.style.display = "none"; document.body.classList.remove("printing-inv"); }
+
+/* ---------------- 隊長模式 ---------------- */
+// 老闆端：把「昨天～21 天後」每組的工作，同步一份「不含價格」的副本到 crewJobs，隊長只讀得到這份
+let crewSyncT = null;
+function scheduleCrewSync(){ clearTimeout(crewSyncT); crewSyncT = setTimeout(syncCrewJobs, 300); }
+function crewJobDoc(j){
+  const c = S.clients.find(x=>x.id===j.clientId) || {};
+  return {date:j.date, time:j.time||"", crewId:j.crewId, crewName:crewOf(j.crewId)?.name||"", clientName:j.clientName||"",
+    address:j.address||"", phone:j.phone||"", serviceType:j.serviceType||"other", addons:addonsOf(j), duration:Number(j.duration)||0, notes:j.notes||"", clientNotes:c.notes||"",
+    accessInfo:c.accessInfo||"", recurring:c.recurring?freqLabel(c.freqDays):"", status:j.status||"scheduled",
+    leaderNote:j.leaderNote||"", doneBy:j.doneBy||"",
+    amount: isCash(j) && (j.price||j.invoice) ? jobAmt(j).total : "",
+    payMethod: isCash(j) ? "cash" : "", cashCollected: !!j.cashCollected, cashDeferred: !!j.cashDeferred,
+    cashOwed: cashOwed(j).total, cashOwedDates: cashOwed(j).list.map(x=>x.date).sort().join(","),
+    feedbackRating: Number(j.feedbackRating)||0, feedbackText: j.feedbackText||"", feedbackSmsAt: j.feedbackSmsAt||"",
+    fbSms: ""};
+}
+function settlePrevCash(){
+  S.jobs.filter(j => j.cashPrevCollected && j.cashCollected).forEach(j => cashOwed(j).list.forEach(x =>
+    api.update("jobs", x.id, {cashCollected:true, cashCollectedAt: j.cashCollectedAt||new Date().toISOString(), cashCollectedBy: j.cashCollectedBy||"", cashSettledWith: j.date}).catch(()=>{})));
+}
+function syncCrewJobs(){
+  if(S.role!=="admin" || !S.crewMirror) return;
+  settlePrevCash();
+  const from = addDays(todayStr(),-1), to = addDays(todayStr(),21), want = {};
+  S.jobs.forEach(j => { if(j.date>=from && j.date<=to && j.crewId && !isCancelled(j)) want[j.id] = crewJobDoc(j); });
+  for(const [id,d] of Object.entries(want)){ const cur = S.crewMirror[id];
+    if(!cur || Object.keys(d).some(k => JSON.stringify(cur[k] ?? "") !== JSON.stringify(d[k]))) api.set("crewJobs", id, d).catch(()=>{}); }
+  for(const id of Object.keys(S.crewMirror)) if(!want[id]) api.remove("crewJobs", id).catch(()=>{});
+}
+// 隊長端
+function subscribeLeader(){
+  unsubs.forEach(u => u()); unsubs = [];
+  unsubs.push(api.watchWhere("crewJobs", "crewId", S.myCrew, r => { S.ldJobs = r; render(); }));
+  unsubs.push(api.watchDoc("crews", S.myCrew, c => { S.ldCrew = c; render(); }));
+}
+function cashSettleCard(list){
+  const cash = list.filter(j => isCash(j)); if(!cash.length) return "";
+  const settled = cash.every(j => j.cashCollected || j.cashDeferred);
+  const row = j => { const amt = Number(j.amount)||0, owed = Number(j.cashOwed)||0, notDone = j.status!=="done";
+    const cur = j.cashDeferred ? "defer" : j.cashCollected ? (j.cashPrevCollected||!owed ? "all" : "this") : (owed ? "all" : "all");
+    return `<div style="padding:8px 0;border-top:1px solid #eee"><div class="row"><div class="grow"><b>${esc(j.clientName)}</b>${notDone?` <span class="tag">Not done</span>`:""}</div><b>${money(amt+owed)}</b></div>
+      ${owed?`<div class="small">含上次 ${money(owed)}</div>`:""}
+      <select name="cash_${esc(j.id)}" ${notDone?"disabled":""}>
+        ${opt("all", owed?`✅ ${money(amt+owed)}（含上次）`:`✅ ${money(amt)}`, cur)}
+        ${owed?opt("this", `只這次 ${money(amt)}`, cur):""}
+        ${opt("defer", "⏭ 下次", cur)}
+      </select></div>`; };
+  return `<div class="card" style="margin-top:16px"><form id="cashF" onsubmit="return false">
+    <div class="name">今日確認 ${settled?`<span class="tag ok">Submitted</span>`:""}</div>
+    <div class="sub">收工後填就好。預設都是 ✅，只要改成「⏭ 下次」的那幾家。</div>
+    ${cash.map(row).join("")}
+    <div style="height:10px"></div><button class="btn pri full" data-a="ldSettle">${settled?"Update summary":"Submit today's summary"}</button></form></div>`;
+}
+function leaderView(){
+  const t = todayStr(), tm = addDays(t,1), day = S.ldDay==="tomorrow" ? tm : t;
+  const list = (S.ldJobs||[]).filter(j => j.date===day).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  const crewName = (S.ldJobs||[])[0]?.crewName || "My crew";
+  const nT = (S.ldJobs||[]).filter(j=>j.date===t).length, nM = (S.ldJobs||[]).filter(j=>j.date===tm).length;
+  const card = (j, idx) => { const done = j.status==="done"; const notes = [j.clientNotes, j.notes].filter(Boolean);
+    return `<div class="card job ${done?"done":""} ${j.serviceType==="quote"?"quote":""}">
+      <div class="small" style="font-weight:700;color:var(--teal);margin-bottom:2px">Stop ${idx+1}</div>
+      <div class="row"><div class="time">${esc(time12(j.time))||"--"}${j.time?`<div class="small" style="font-weight:400">to ${esc(time12(endTime(j)))}</div>`:""}</div>
+        <div class="grow"><div class="name">${esc(j.clientName)}</div><div class="sub">${esc(svcZh(j))}</div></div>
+        ${done?`<span class="tag ok">Done</span>`:j.serviceType==="quote"?`<span class="tag quote">💬 Quote</span>`:j.recurring?`<span class="tag teal">🔁 ${esc(j.recurring)}</span>`:""}</div>
+      ${j.address?`<div class="addr">📍 ${esc(j.address)}</div>`:""}
+      ${j.accessInfo?`<div class="access">🔑 ${esc(j.accessInfo)}</div>`:""}
+      ${notes.length?`<div class="note">⚠️ Notes: ${notes.map(esc).join("<br>")}</div>`:""}
+      ${j.leaderNote?`<div class="note" style="background:#eef4ff;color:#23407a">📝 My note: ${esc(j.leaderNote)}</div>`:""}
+      ${fbNote(j)}
+      ${isCash(j)?`<div class="note" style="background:${j.cashCollected?"#e7f6ec;color:#166534":"#fff7e0;color:#7a5200"}">📌 ${j.amount!==""&&j.amount!=null?`<b>${money(j.amount)}</b>`:""}${j.cashCollected?" · ✅":j.cashDeferred?" · ⏭ 下次":""}${!j.cashCollected&&j.cashOwed?`<div>＋上次 <b>${money(j.cashOwed)}</b>（${esc((j.cashOwedDates||"").split(",").filter(Boolean).map(zhDate).join("、"))}）＝ <b>${money((Number(j.amount)||0)+Number(j.cashOwed))}</b></div>`:""}</div>`:""}
+      <div class="btns">
+        ${j.address?`<a class="btn" href="${mapUrl(j.address)}" target="_blank" rel="noopener">Navigate</a>`:""}
+        ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">Call</a>`:""}
+        ${!done&&j.phone?`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}">🚗 Late</a>`:""}
+        ${done?`<button class="btn" data-a="ldDone" data-id="${j.id}">Undo done</button>`
+          :`<button class="btn pri" data-a="ldDone" data-id="${j.id}">Done ✔</button>`}
+        ${false?`<a class="btn ${j.feedbackSmsAt?"ghost":""}" style="${j.feedbackSmsAt?"":"color:#b91c1c;border-color:#f5b5b5"}" target="_top" href="${smsHref(j.phone, j.fbSms || buildSms(j, j.date, j.time, "feedback"))}" data-a="ldFbSms" data-id="${j.id}">${j.feedbackSmsAt?"⭐ Feedback SMS ✓ (send again)":"⚠️ Feedback SMS not sent"}</a>`:""}
+        ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="ldFb" data-id="${j.id}">💬 Log feedback</button>`:""}
+        <button class="btn ghost" data-a="ldNote" data-id="${j.id}">📝 Note</button>
+      </div></div>`; };
+  return `<header><h1>MSJ · ${esc(crewName)}</h1><span class="badge" style="background:#e0f5f3;color:#0c7a72">Leader</span>${DEMO?`<span class="badge">DEMO</span>`:""}</header>
+    <main>
+      <div class="btns" style="margin-top:0">
+        <button class="btn ${day===t?"pri":""}" data-a="ldDay" data-id="today">Today (${nT})</button>
+        <button class="btn ${day===tm?"pri":""}" data-a="ldDay" data-id="tomorrow">Tomorrow (${nM})</button></div>
+      <div class="small" style="margin:10px 4px">${zhDate(day)}</div>
+      ${list.map(card).join("") || `<div class="card"><div class="name">No jobs this day</div><div class="sub">New jobs will appear here automatically.</div></div>`}
+      ${day===t?cashSettleCard(list):""}
+      ${S.ldCrew?`<div class="card" style="margin-top:16px"><div class="row"><div class="grow"><div class="name">👥 My crew</div>
+        <div class="sub">${(S.ldCrew.members||[]).map(m=>esc(m.name)).join("、")||"No members yet"}</div></div>
+        <button class="btn" data-a="ldMembers">Edit</button></div></div>`:""}
+      <div style="height:20px"></div><button class="btn danger full" data-a="logout">Log out</button>
+      <div class="small" style="text-align:center;margin-top:12px">Signed in: ${esc(S.user.email)}</div>
+    </main>`;
+}
 function rescheduleForm(j){
   openSheet(`${sheetHead("Reschedule")}
   <form id="f" onsubmit="return false">
@@ -662,15 +1148,21 @@ function cancelForm(j){
     ${j.phone?`<label style="display:flex;align-items:center;gap:8px;color:var(--txt);font-size:15px"><input type="checkbox" name="sendSms" checked style="width:auto"> Send SMS to client after cancelling</label>`:""}
     <div style="height:14px"></div>
     <button class="btn full" style="background:#b45309;color:#fff;border-color:#b45309" data-a="confirmCancel" data-id="${j.id}">Confirm cancel</button>
-    <div class="small" style="margin-top:8px">Cancelled jobs stay on record (greyed out) and can be restored. They don't count as revenue and won't block recurring reminders.</div>
+    <div class="small" style="margin-top:8px">Cancelled jobs stay on record (greyed out) and can be restored. They're not counted as completed, and won't block recurring reminders.</div>
   </form>`);
 }
 function buildSms(j, date, time, kind="confirm", extra={}){
-  const tpl = tplOf(kind);
+  let tpl = tplOf(kind);
+  if(kind==="feedback"){ tpl = tpl.replaceAll("{review}", "").replaceAll("{reviewurl}", ""); if(j.fbToken && !tpl.includes("{link}")) tpl += " {link}"; }
+  if(kind.startsWith("review") && !tpl.includes("{reviewurl}")) tpl += " {reviewurl}";
   const c = S.clients.find(x => x.id===j.clientId);
-  return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svc(j.serviceType)[2])
+  return tpl.replaceAll("{name}", j.clientName||"").replaceAll("{service}", svcEn(j))
             .replaceAll("{frequency}", c?.recurring ? freqEn(c.freqDays) : "")
             .replaceAll("{olddate}", j.oldDate ? enDate(j.oldDate) + (j.oldTime && j.oldTime!==time ? " " + time12(j.oldTime) : "") : "your original date")
+            .replaceAll("{invno}", j.invoice?.no ?? "").replaceAll("{total}", j.invoice ? moneyD(j.invoice.total) : "")
+            .replaceAll("{bsb}", S.settings.bankBsb||"").replaceAll("{acc}", S.settings.bankAcc||"").replaceAll("{bizname}", S.settings.bizName||BIZ.name)
+            .replaceAll("{review}", /^https:\/\//.test(S.settings.reviewUrl||"") ? "If you have a moment, a Google review would mean a lot to us: " + S.settings.reviewUrl : "")
+            .replaceAll("{link}", fbLink(j)).replaceAll("{reviewurl}", /^https:\/\//.test(S.settings.reviewUrl||"") ? S.settings.reviewUrl : "")
             .replaceAll("{delay}", extra.delay||"").replaceAll("{eta}", extra.eta||"")
             .replaceAll("{date}", date?enDate(date):"").replaceAll("{time}", time12(time))
             .replace(/ {2,}/g, " ").replace(/ ([,.!?])/g, "$1");
@@ -683,15 +1175,23 @@ function smsForm(j, kind="confirm"){
       <div><label>Time (editable)</label><input name="time" type="time" value="${esc(j.time)}" data-change="smsRefresh" data-id="${j.id}" data-kind="${kind}"></div></div>
     <label>Message (editable)</label><textarea name="msg" style="min-height:150px" data-input="smsMsg">${esc(buildSms(j, j.date, j.time, kind))}</textarea>
     <div style="height:14px"></div>
-    <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, kind))}" data-a="sendSms" data-id="${j.id}">Open iPhone Messages</a>
+    <a id="smsLink" class="btn teal full" style="display:block;text-align:center" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, kind))}" data-a="sendSms" data-id="${j.id}" data-kind="${kind}">Open iPhone Messages</a>
     <div style="height:8px"></div>
     <button class="btn full" data-a="copySms" data-id="${j.id}">Copy text (backup)</button>
+    ${kind==="feedback" ? `<div style="height:8px"></div><button class="btn full" data-a="fbSmsJob" data-id="${j.id}" data-kind="${reviewKindOf(j)}">🌟 Switch to Google review</button>` : kind.startsWith("review") ? `<div style="height:8px"></div><button class="btn full" data-a="fbSmsJob" data-id="${j.id}" data-kind="feedback">📝 Switch to feedback form</button>` : ""}
     <div class="small" style="margin-top:8px">Opens the phone's Messages app with the text pre-filled – just tap send (free).<br>If Messages doesn't open, tap "Copy text" and paste it manually.</div>
   </form>`);
 }
 
+function fbForm(j, leader){ if(!j) return;
+  const r = Number(j.feedbackRating)||0;
+  openSheet(`${sheetHead("✏️ Log client feedback")}<form id="f" onsubmit="return false"><div class="sub">${esc(j.clientName)} · ${esc(zhDate(j.date))}</div>
+    <label>Rating</label><select name="rating">${[5,4,3,2,1,0].map(n=>opt(String(n), n?stars(n)+"（"+n+"）":"— No rating —", String(r||(j.feedbackText?0:5)))).join("")}</select>
+    <div class="small" style="margin:6px 0;color:#6b21a8">Forms filled in by clients appear automatically. Use this only for feedback given by phone or in person.</div><label>What the client said</label><textarea name="fbtext" style="min-height:120px" maxlength="500">${esc(j.feedbackText)}</textarea>
+    <div style="height:14px"></div><button class="btn pri full" data-a="saveFb" data-id="${j.id}" data-ld="${leader?1:0}">Save feedback</button></form>`); }
+
 /* ---------------- 動作 ---------------- */
-const run = async (fn, ok) => { try { await fn(); if(ok) toast(ok); } catch(e){ console.error(e); toast("Failed: "+(e.code||e.message)); } };
+const run = async (fn, ok) => { try { await fn(); if(ok) toast(ok); return true; } catch(e){ console.error(e); toast("Failed: "+(e.code||e.message)); return false; } };
 const confirmDo = msg => window.confirm(msg);
 
 const A = {
@@ -700,6 +1200,7 @@ const A = {
   backupAll, backupClientsCsv,
   exportCsv,
   pickDate: id => { S.date = id; render(); },
+  setView: id => { S.view = id; try { localStorage.setItem("msjView", id); } catch(e){} render(); },
   shiftDate: id => { S.date = addDays(S.date, Number(id)); render(); },
   closeSheet,
   login: async () => {
@@ -713,14 +1214,14 @@ const A = {
 
   newJob: () => jobForm({date:S.date}),
   editJob: id => jobForm(S.jobs.find(j=>j.id===id)),
-  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, date:S.date}); },
-  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, date:el.dataset.date, crewId:el.dataset.crew}); },
+  jobForClient: id => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:isQuoteClient(c)?"quote":c.serviceType, price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:S.date}); },
+  jobFromDue: (id, el) => { const c = S.clients.find(x=>x.id===id); jobForm({clientId:c.id, address:c.address, phone:c.phone, serviceType:c.serviceType, price:c.price, priceMode:c.priceMode, payMethod:c.payMethod, date:el.dataset.date, crewId:el.dataset.crew}); },
   saveJob: async id => {
     const clientId = fval("clientId"), date = fval("date"), crewId = fval("crewId");
     if(!clientId) return toast("Select a client"); if(!date) return toast("Select a date"); if(!crewId) return toast("Select a crew");
     const c = S.clients.find(x=>x.id===clientId);
-    const data = {clientId, clientName:c?.name||"", date, time:fval("time"), crewId, serviceType:fval("serviceType"),
-                  address:fval("address"), phone:fval("phone"), notes:fval("notes"), price:Number(fval("price"))||0};
+    const data = {clientId, clientName:c?.name||"", date, time:fval("time"), duration: (fval("durH")==="" && fval("durM")==="") ? 0 : Math.round(((Number(fval("durH"))||0) + (Number(fval("durM"))||0)/60)*100)/100, crewId, serviceType:fval("serviceType"), addons: addonVals(),
+                  address:fval("address"), phone:fval("phone"), notes:fval("notes")};
     const old = id ? S.jobs.find(j=>j.id===id) : null;
     const moved = old && (old.date!==data.date || (old.time||"")!==(data.time||"")) && !isCancelled(old) && old.status!=="done";
     if(moved) Object.assign(data, {rescheduledFrom: old.date + (old.time?" "+old.time:""), rescheduledAt: new Date().toISOString()});
@@ -729,9 +1230,12 @@ const A = {
     if(moved && data.phone && confirmDo(`Moved to ${zhDate(data.date)} ${time12(data.time)}.\nSend a reschedule SMS to the client?`))
       smsForm({...old, ...data, id, oldDate: old.date, oldTime: old.time}, "reschedule");
   },
-  delJob: async id => { if(confirmDo("Delete this job?")) { await run(() => api.remove("jobs", id), "Deleted"); closeSheet(); } },
+  delJob: async id => { const j = S.jobs.find(x=>x.id===id);
+    const msg = j?.invoice ? `⚠️ Invoice #${j.invoice.no} has been issued for this job and must be kept for tax records.\nUse Cancel instead of deleting.\n\nDelete anyway?` : "Delete this job?";
+    if(confirmDo(msg)) { await run(() => api.remove("jobs", id), "Deleted"); closeSheet(); } },
   toggleDone: async id => {
     const j = S.jobs.find(x=>x.id===id); const done = j.status!=="done";
+    if(!done && j.invoice && !confirmDo(`Invoice #${j.invoice.no} has been issued. Mark this job as not done?`)) return;
     await run(async () => {
       await api.update("jobs", id, {status: done?"done":"scheduled", doneAt: done?new Date().toISOString():""});
       const c = S.clients.find(x=>x.id===j.clientId);
@@ -742,6 +1246,99 @@ const A = {
   cancelJob: id => cancelForm(S.jobs.find(j=>j.id===id)),
   rescheduleJob: id => rescheduleForm(S.jobs.find(j=>j.id===id)),
   lateJob: id => lateForm(S.jobs.find(j=>j.id===id)),
+  // ---- 隊長模式 ----
+  ldDay: id => { S.ldDay = id; render(); },
+  ldDone: async (id, el) => { const j = S.ldJobs.find(x=>x.id===id); const done = j.status!=="done";
+    if(!done && !confirmDo("Undo done?")) return;
+    const upd = {status: done?"done":"scheduled", doneAt: done?new Date().toISOString():"", doneBy: S.user.email};
+    if(done && el?.tagName==="A") upd.feedbackSmsAt = new Date().toISOString();
+    const ok = await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, done?"Marked as done":"Marked as not done"); },
+  ldCash: async (id, el) => { const j = S.ldJobs.find(x=>x.id===id); if(!j || !isCash(j)) return; const v = !j.cashCollected;
+    if(!v && !confirmDo("確定改回「未確認」？")) return;
+    const upd = {cashCollected: v, cashCollectedAt: v?new Date().toISOString():"", cashCollectedBy: S.user.email, cashPrevCollected: v && el?.dataset.prev==="1"};
+    await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, v?"已確認":"已改回未確認"); },
+  ldSettle: async () => {
+    const f = $("#cashF"); if(!f) return; const now = new Date().toISOString(), me = S.user.email; let n = 0, owe = 0;
+    const todo = (S.ldJobs||[]).filter(j => isCash(j) && j.status==="done" && j.date===todayStr() && f.elements["cash_"+j.id]);
+    if(!todo.length) return toast("No completed jobs yet");
+    const ok = await run(async () => { for(const j of todo){ const v = f.elements["cash_"+j.id].value;
+      const upd = v==="defer"
+        ? {cashCollected:false, cashCollectedAt:"", cashCollectedBy:me, cashPrevCollected:false, cashDeferred:true, cashDeferredAt:now, cashDeferredBy:me}
+        : {cashCollected:true, cashCollectedAt:now, cashCollectedBy:me, cashPrevCollected: v==="all" && Number(j.cashOwed)>0, cashDeferred:false, cashDeferredAt:"", cashDeferredBy:me};
+      if(v==="defer") owe++; else n++;
+      await api.update("jobs", j.id, upd); await api.update("crewJobs", j.id, upd); } });
+    if(ok) toast(`已送出：✅ ${n} 家${owe?`、⏭ ${owe} 家`:""}`); },
+  ldDefer: async id => { const j = S.ldJobs.find(x=>x.id===id); if(!j || !isCash(j)) return; const v = !j.cashDeferred;
+    const upd = {cashDeferred: v, cashDeferredAt: v?new Date().toISOString():"", cashDeferredBy: S.user.email};
+    await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, v?"已記錄：下次":"已取消"); },
+  cashJob: async id => { const j = S.jobs.find(x=>x.id===id); if(!j) return; const v = !j.cashCollected;
+    await run(() => api.update("jobs", id, {cashCollected: v, cashCollectedAt: v?new Date().toISOString():"", cashCollectedBy: S.user.email, cashSettledWith: ""}), v?"已確認":"已改回未確認"); },
+  ldFbSms: id => { const upd = {feedbackSmsAt: new Date().toISOString()};
+    api.update("jobs", id, upd).then(() => api.update("crewJobs", id, upd)).catch(()=>{}); },
+  ldFb: id => fbForm(S.ldJobs.find(x=>x.id===id), true),
+  fbJob: id => fbForm(S.jobs.find(x=>x.id===id), false),
+  fbSmsJob: async (id, el) => { let j = S.jobs.find(x=>x.id===id); if(!j) return;
+    let kind = el?.dataset.kind || (REVIEW_TYPES[j.serviceType] ? reviewKindOf(j) : isFirstVisit(j) ? "review" : "feedback");
+    if(kind.startsWith("review") && !/^https:\/\//.test(S.settings.reviewUrl||"")){ toast("No Google review link set (Settings → SMS templates) – using feedback form"); kind = "feedback"; }
+    if(kind==="feedback" && !j.fbToken){ const t = newToken();
+      const ok = await run(async () => { await api.set("fbTokens", t, {firstName:(j.clientName||"").split(/[\s(]/)[0].slice(0,40), date:j.date, service:svcEn(j).slice(0,80), reviewUrl: /^https:\/\/[^\s<>"]+$/.test(S.settings.reviewUrl||"") ? S.settings.reviewUrl : ""}); await api.update("jobs", j.id, {fbToken:t}); });
+      if(!ok) return; j = {...j, fbToken:t}; }
+    smsForm(j, kind); },
+  saveFb: async (id, el) => { const leader = el.dataset.ld==="1";
+    const upd = {feedbackRating: Math.max(0, Math.min(5, parseInt(fval("rating"),10)||0)), feedbackText: fval("fbtext").slice(0,500),
+                 feedbackAt: new Date().toISOString(), feedbackBy: S.user.email};
+    const ok = await run(async () => { await api.update("jobs", id, upd); if(leader) await api.update("crewJobs", id, upd); }, "Feedback saved"); if(ok) closeSheet(); },
+  ldNote: id => { const j = S.ldJobs.find(x=>x.id===id);
+    openSheet(`${sheetHead("📝 Job note")}<form id="f" onsubmit="return false"><div class="sub">${esc(j.clientName)} · ${esc(time12(j.time))}</div>
+      <label>Note (the office can see this – e.g. client not home, extra balcony)</label><textarea name="note" style="min-height:120px">${esc(j.leaderNote)}</textarea>
+      <div style="height:14px"></div><button class="btn pri full" data-a="ldSaveNote" data-id="${j.id}">Save note</button></form>`); },
+  ldMembers: () => { const c = S.ldCrew || {};
+    openSheet(`${sheetHead("👥 Edit crew")}<form id="f" onsubmit="return false">
+      <div class="sub">${esc(c.name||"")} · Leader ${esc(c.leader||"")}</div>
+      <label>Members (one per line: name, phone)</label>
+      <textarea name="members" style="min-height:160px" placeholder="Linda, 0400 000 000">${esc((c.members||[]).map(m=>m.phone?`${m.name}, ${m.phone}`:m.name).join("\n"))}</textarea>
+      <div class="small" style="margin-top:6px">Delete a line when someone leaves, add a line for new staff. The owner can see who made changes. Max 20.</div>
+      <div style="height:14px"></div><button class="btn pri full" data-a="ldSaveMembers">Save crew</button></form>`); },
+  ldSaveMembers: async () => {
+    const members = fval("members").split("\n").map(l=>l.trim()).filter(Boolean).slice(0,20)
+      .map(l => { const [n,...ph] = l.split(/[,，]/); return {name:n.trim().slice(0,40), phone:ph.join(",").trim().slice(0,20)}; }).filter(m=>m.name);
+    const ok = await run(() => api.update("crews", S.myCrew, {members, membersUpdatedBy: S.user.email, membersUpdatedAt: new Date().toISOString()}), "Crew updated");
+    if(ok) closeSheet(); },
+  ldSaveNote: async id => { const note = fval("note").slice(0,500); const upd = {leaderNote: note, leaderNoteAt: new Date().toISOString()};
+    const ok = await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, "Note saved"); if(ok) closeSheet(); },
+  invoiceJob: id => { const j = S.jobs.find(x=>x.id===id); j.invoice ? showInvoice(j.invoice, id) : invoiceForm(j); },
+  editInvoice: () => { const id = $("#invView").dataset.job; closeInvoice(); invoiceForm(S.jobs.find(x=>x.id===id)); },
+  closeInvoice: () => closeInvoice(),
+  sharePdf: () => shareInvoicePdf(S.jobs.find(x=>x.id===$("#invView").dataset.job)),
+  smsInvoice: () => { const id = $("#invView").dataset.job; closeInvoice(); smsForm(S.jobs.find(x=>x.id===id), "invoice"); },
+  printInvoice: () => { const t = document.title, inv = S.jobs.find(x=>x.id===$("#invView").dataset.job)?.invoice;
+    document.title = inv ? `MSJ_TaxInvoice_${inv.no}_${(inv.to||"").replace(/[^A-Za-z0-9]+/g,"_").slice(0,24)}` : "MSJ_TaxInvoice";
+    window.print(); setTimeout(()=>document.title = t, 1500); },
+  makeInvoice: async id => {
+    const j = S.jobs.find(x=>x.id===id);
+    const gstMode = fval("gstMode")||"inc"; const amtIn = Number(fval("total"));
+    if(!(amtIn > 0)) return toast("Enter an amount");
+    const {ex, gst, total} = gstSplit(amtIn, gstMode);
+    let no = Number(fval("no")); if(!no || no < 1) return toast("Enter an invoice number");
+    const auto = $("#f").dataset.isnew==="1" && String(no)===$("#f").dataset.defno;
+    const inv = {no, date: fval("date")||todayStr(), to: fval("to"), addr: fval("addr"), desc: fval("desc")||"Cleaning",
+                 total, ex, gst, gstMode, showDate: $("#f").elements.showDate.checked, serviceDate: j.date};
+    if(!auto){ const dup = S.jobs.find(x => x.id!==id && Number(x.invoice?.no)===no);
+      if(dup && !confirmDo(`Invoice number ${no} is already used for ${dup.clientName}. Use it anyway?`)) return; }
+    const ok = await run(async () => {
+      inv.no = await api.claimInvoiceNo(no, auto);
+      await api.update("jobs", id, {invoice: inv, price: ex});
+      const c = S.clients.find(x=>x.id===j.clientId);
+      if(c && inv.to && inv.to!==c.name && inv.to!==c.billingName) await api.update("clients", c.id, {billingName: inv.to});
+    });
+    if(!ok) return;
+    if(inv.no!==no) toast(`Number ${no} was just taken – using #${inv.no}`);
+    closeSheet(); showInvoice(inv, id);
+  },
+  saveInvSettings: async () => {
+    await run(() => api.set("settings","main",{bizName:$("#invBiz").value.trim(), abn:$("#invAbn").value.trim(), bankBsb:$("#invBsb").value.trim(),
+      bankAcc:$("#invAcc").value.trim(), invEmail:$("#invEmail").value.trim(), nextInvoiceNo:Number($("#invNext").value)||124}), "Invoice settings saved");
+  },
   doReschedule: async (id, el) => {
     const old = S.jobs.find(j=>j.id===id), date = fval("newDate"), time = fval("newTime");
     if(!date) return toast("Select a new date");
@@ -754,14 +1351,15 @@ const A = {
   confirmCancel: async id => {
     const j = S.jobs.find(x=>x.id===id); const by = fval("cancelBy"), sendSms = $("#f").elements.sendSms?.checked;
     if(!by) return toast("Select who cancelled");
+    if(j.invoice && !confirmDo(`Invoice #${j.invoice.no} has been issued. Remember to tell the client it is void.\nCancel this job?`)) return;
     const upd = {status:"cancelled", cancelBy:by, cancelReason:fval("cancelReason"), cancelledAt:new Date().toISOString()};
     await run(() => api.update("jobs", id, upd), "Cancelled");
     if(sendSms && j.phone) smsForm({...j, ...upd}, by==="us" ? "cancel_us" : "cancel_client"); else closeSheet();
   },
   restoreJob: async id => { if(confirmDo("Restore this job?")) await run(() => api.update("jobs", id, {status:"scheduled", cancelBy:"", cancelReason:"", cancelledAt:""}), "Restored"); },
-  sendSms: id => {
+  sendSms: (id, el) => {
     // 由 <a href="sms:..."> 直接跳轉（使用者點擊，iPhone 最穩）；這裡只記錄已發送
-    api.update("jobs", id, {smsSentAt: new Date().toISOString()}).catch(()=>{});
+    api.update("jobs", id, (el?.dataset.kind==="feedback" || (el?.dataset.kind||"").startsWith("review")) ? {feedbackSmsAt: new Date().toISOString()} : {smsSentAt: new Date().toISOString()}).catch(()=>{});
     setTimeout(closeSheet, 800);
   },
   copySms: async id => {
@@ -773,16 +1371,22 @@ const A = {
   },
 
   newClient: () => clientForm({recurring:false}),
+  newQuote: () => clientForm({recurring:false, status:"quote", serviceType:"quote"}),
+  cf: id => { S.cf = id; render(); },
+  convertClient: async id => { if(!confirmDo("Mark as won and convert to a client?")) return;
+    await run(() => api.update("clients", id, {status:"client", convertedAt: new Date().toISOString()}), "🎉 Converted to client"); },
   editClient: id => clientForm(S.clients.find(c=>c.id===id)),
   saveClient: async id => {
     const name = fval("name"); if(!name) return toast("Enter a name");
     const recurring = fval("recurring")==="1";
     let freqDays = 0;
     if(recurring){ const fr = fval("freq"); freqDays = fr==="custom" ? Number(fval("customDays")) : Number(fr); if(!freqDays) return toast("Enter frequency in days"); }
-    const data = {name, phone:fval("phone"), address:fval("address"), serviceType:fval("serviceType"), recurring, freqDays,
-                  lastServiceDate: recurring ? fval("lastServiceDate") : "", accessInfo:fval("accessInfo"), notes:fval("notes"), price:Number(fval("price"))||0, source:fval("source")};
+    const data = {name, phone:fval("phone"), address:fval("address"), serviceType:fval("serviceType"), addons: addonVals(), recurring, freqDays,
+                  lastServiceDate: recurring ? fval("lastServiceDate") : "", accessInfo:fval("accessInfo"), notes:fval("notes"), source:fval("source"), referredBy: fval("referredBy").trim().slice(0,60), status: fval("status")==="quote"?"quote":"client"};
+    { const prev = id ? S.clients.find(x=>x.id===id) : null; if(isQuoteClient(prev) && data.status==="client") data.convertedAt = new Date().toISOString(); }
     const old = id ? S.clients.find(c=>c.id===id) : null;
-    await run(async () => {
+    let msg = "Saved", changed = 0;
+    const ok = await run(async () => {
       if(!id) return api.add("clients", data);
       await api.update("clients", id, data);
       // 同步更新未來、未完成的工作（只改跟舊客戶資料一樣的欄位，個別改過的工作不動）
@@ -793,11 +1397,14 @@ const A = {
         if(j.clientName !== data.name) u.clientName = data.name;
         if((j.phone||"") === (old?.phone||"") && j.phone !== data.phone) u.phone = data.phone;
         if((j.address||"") === (old?.address||"") && j.address !== data.address) u.address = data.address;
-        if(Object.keys(u).length) await api.update("jobs", j.id, u);
+        if((j.payMethod||"transfer") === (old?.payMethod||"transfer") && (j.payMethod||"transfer") !== data.payMethod) u.payMethod = data.payMethod;
+        if((j.priceMode||"ex") === (old?.priceMode||"ex") && (j.priceMode||"ex") !== data.priceMode) u.priceMode = data.priceMode;
+        if(Object.keys(u).length){ await api.update("jobs", j.id, u); changed++; }
       }
-      if(fut.length) toast(`Saved – updated ${fut.length} upcoming job(s)`);
-    }, "Saved");
-    closeSheet();
+      if(changed) msg = `Saved – updated ${changed} upcoming job(s)`;
+    });
+    if(!ok) return;
+    toast(msg); closeSheet();
   },
   delClient: async id => {
     const n = S.jobs.filter(j=>j.clientId===id && j.date>=todayStr()).length;
@@ -818,17 +1425,21 @@ const A = {
     if(n) return toast(`This crew has ${n} upcoming job(s) – reassign them first`);
     if(confirmDo("Delete crew?")) { await run(() => api.remove("crews", id), "Deleted"); closeSheet(); }
   },
-  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim()}), "Template saved"); },
-  resetTpl: async () => { if(confirmDo("Reset all templates to default?")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US}), "Template reset"); }
+  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsInvoice:$("#smsTplIV").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim(), smsFeedback:$("#smsTplFB").value.trim(), smsReview:$("#smsTplRV").value.trim(), smsReviewEol:$("#smsTplRVE").value.trim(), smsReviewCommercial:$("#smsTplRVC").value.trim(), smsReviewStrata:$("#smsTplRVS").value.trim(), reviewUrl: /^https:\/\/[^\s<>"]+$/.test($("#reviewUrl").value.trim()) ? $("#reviewUrl").value.trim() : ""}), "Template saved"); },
+  resetTpl: async () => { if(confirmDo("Reset all templates to default?")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsInvoice:DEFAULT_SMS_INVOICE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US, smsFeedback:DEFAULT_SMS_FEEDBACK, smsReview:DEFAULT_SMS_REVIEW, smsReviewEol:DEFAULT_SMS_REVIEW_EOL, smsReviewCommercial:DEFAULT_SMS_REVIEW_COMMERCIAL, smsReviewStrata:DEFAULT_SMS_REVIEW_STRATA}), "Template reset"); }
 };
 
 const CHANGE = {
+  invCalc: () => { const f = $("#f"); if(!f || !f.elements.gstMode) return; const m = fval("gstMode"), a = Number(fval("total"));
+    $("#amtLabel").textContent = m==="ex" ? "Amount $ (ex GST)" : "Amount $ (inc GST)";
+    const box = $("#invCalc"); if(!(a>0)){ box.textContent = "Enter an amount to see the breakdown"; return; }
+    const {ex, gst, total} = gstSplit(a, m); box.innerHTML = `Ex GST <b>${moneyD(ex)}</b> + GST <b>${moneyD(gst)}</b> = Total <b>${moneyD(total)}</b>`; },
   lateRefresh: el => { const j = S.jobs.find(x=>x.id===el.dataset.id); $("#f").elements.msg.value = lateMsg(j); syncSmsLink(); },
   rpFrom: el => { S.rpFrom = el.value; render(); },
   rpTo: el => { S.rpTo = el.value; render(); },
   pickClient: () => {
     const c = S.clients.find(x=>x.id===fval("clientId")); if(!c) return;
-    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular"; if(c.price) f.price.value = c.price;
+    const f = $("#f").elements; f.address.value = c.address||""; f.phone.value = c.phone||""; f.serviceType.value = c.serviceType||"regular"; ADDONS.forEach(d => { if(f["addon_"+d[0]]) f["addon_"+d[0]].checked = false; }); const h = $("#addonHint"); if(h) h.textContent = addonHint(c);
   },
   toggleFreq: () => {
     $("#freqBox").style.display = fval("recurring")==="1" ? "block" : "none";
@@ -847,6 +1458,7 @@ document.addEventListener("change", e => { const k = e.target.dataset.change; if
 function syncSmsLink(){ const a = $("#smsLink"); if(!a) return; const j = S.jobs.find(x=>x.id===a.dataset.id); a.href = smsHref(j.phone, fval("msg")); }
 document.addEventListener("input", e => {
   if(e.target.dataset.input==="smsMsg") return syncSmsLink();
+  if(e.target.dataset.input==="invCalc") return CHANGE.invCalc();
   if(e.target.dataset.input==="q"){
     S.q = e.target.value; const pos = e.target.selectionStart; render();
     const i = $('[data-input="q"]'); i.focus(); i.setSelectionRange(pos,pos);
@@ -862,8 +1474,9 @@ setInterval(() => { if(S.user && !$("#sheet").classList.contains("open")) render
   try { DEMO ? initDemo() : await initFirebase(); }
   catch(e){ $("#app").innerHTML = `<div class="login"><p>Firebase failed to load. Check your connection.<br>${esc(e.message)}</p></div>`; return; }
   api.onAuth(async user => {
-    S.user = user; S.role = null;
-    if(user){ try { S.role = await api.getRole(user.uid); } catch(e){ S.role = null; } if(S.role==="admin") subscribe(); }
+    S.user = user; S.role = null; S.tab = "today"; S.ldDay = "today"; S.date = todayStr();
+    if(user){ try { const me = await api.getMe(user.uid); S.role = me?.role || null; S.myCrew = me?.crewId || ""; } catch(e){ S.role = null; }
+      if(S.role==="admin") subscribe(); else if(S.role==="leader" && S.myCrew) subscribeLeader(); }
     else { unsubs.forEach(u=>u()); unsubs = []; }
     S.loading = false; render();
   });
