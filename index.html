@@ -278,10 +278,11 @@ async function initFirebase(){
       if(since) q = fs.query(q, fs.where("date", ">=", since));
       return fs.onSnapshot(q, snap => cb(snap.docs.map(d => ({id:d.id, ...d.data()}))), err => toast("讀取失敗："+err.code));
     },
-    add: (coll, data) => fs.addDoc(fs.collection(db,coll), {...data, createdAt: fs.serverTimestamp(), createdBy: auth.currentUser?.email||""}),
-    update: (coll, id, data) => fs.updateDoc(fs.doc(db,coll,id), {...data, updatedAt: fs.serverTimestamp(), updatedBy: auth.currentUser?.email||""}),
-    set: (coll, id, data) => fs.setDoc(fs.doc(db,coll,id), data, {merge:true}),
-    remove: (coll, id) => fs.deleteDoc(fs.doc(db,coll,id)),
+    // 寫入：最多等雲端回覆 5 秒；網路慢時先存在手機，之後自動同步，畫面不會卡住
+    add: (coll, data) => { const ref = fs.doc(fs.collection(db,coll)); return ack(fs.setDoc(ref, {...data, createdAt: fs.serverTimestamp(), createdBy: auth.currentUser?.email||""})).then(() => ref); },
+    update: (coll, id, data) => ack(fs.updateDoc(fs.doc(db,coll,id), {...data, updatedAt: fs.serverTimestamp(), updatedBy: auth.currentUser?.email||""})),
+    set: (coll, id, data) => ack(fs.setDoc(fs.doc(db,coll,id), data, {merge:true})),
+    remove: (coll, id) => ack(fs.deleteDoc(fs.doc(db,coll,id))),
     getAll: async coll => (await fs.getDocs(fs.collection(db,coll))).docs.map(d => ({id:d.id, ...d.data()})),
     // 發票號碼用交易取得，兩個人同時開發票也不會重號
     claimInvoiceNo: (no, auto) => fs.runTransaction(db, async tx => {
@@ -291,11 +292,11 @@ async function initFirebase(){
       if(use >= next) tx.set(ref, {nextInvoiceNo: use + 1}, {merge:true});
       return use;
     }),
-    claimQuoteNo: () => fs.runTransaction(db, async tx => {
+    claimQuoteNo: () => withTimeout(fs.runTransaction(db, async tx => {
       const ref = fs.doc(db,"settings","main"); const snap = await tx.get(ref);
       const use = Number(snap.exists() ? snap.data().nextQuoteNo : 0) || 1001;
       tx.set(ref, {nextQuoteNo: use + 1}, {merge:true}); return use;
-    })
+    }), 12000, "網路不穩，拿不到報價號碼。請確認有網路後再按一次儲存")
   };
 }
 
@@ -640,7 +641,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.17</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.19</div>`;
 }
 
 
@@ -1538,6 +1539,10 @@ function fbForm(j, leader){ if(!j) return;
     <div style="height:14px"></div><button class="btn pri full" data-a="saveFb" data-id="${j.id}" data-ld="${leader?1:0}">儲存反饋</button></form>`); }
 
 /* ---------------- 動作 ---------------- */
+function ack(p, ms = 5000){ return new Promise((res, rej) => { let late = false;
+  const t = setTimeout(() => { late = true; res(); }, ms);
+  p.then(v => { clearTimeout(t); if(!late) res(v); }, e => { clearTimeout(t); if(late) toast("⚠️ 雲端同步失敗：" + (e.code||e.message)); else rej(e); }); }); }
+function withTimeout(p, ms, msg){ return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]); }
 const run = async (fn, ok) => { try { await fn(); if(ok) toast(ok); return true; } catch(e){ console.error(e); toast("失敗："+(e.code||e.message)); return false; } };
 const confirmDo = msg => window.confirm(msg);
 
@@ -1742,6 +1747,7 @@ const A = {
     const blank = items.filter(i => !(i.qty && i.unit));
     if(blank.length && !confirmDo("這些項目沒填價錢或數量，不會印在報價單上：\n\n" + blank.map(i => "• " + i.d).join("\n") + "\n\n要先回去填嗎？按「取消」回去填，按「確定」照樣儲存。")) return;
     const vd = Math.min(180, Math.max(1, parseInt(d.validDays,10) || 30));
+    const btn = $('[data-a="saveQuote"]'); if(btn){ if(btn.disabled) return; btn.disabled = true; btn.textContent = "儲存中…"; }
     const ok = await run(async () => {
       if(!c){ const nc = {name: d.nName.trim().slice(0,80), phone: String(d.nPhone||"").trim().slice(0,30), email: String(d.nEmail||"").trim().slice(0,80), address: String(d.nAddr||"").trim().slice(0,160),
           serviceType: qType(d.type)[3], recurring:false, freqDays:0, notes:"", accessInfo:"", source:"", referredBy:"", addons:[], status:"quote"};
@@ -1754,6 +1760,7 @@ const A = {
       if(old){ const upd = {...base, validUntil: addDays(old.date||todayStr(), vd)}; await api.update("quotes", old.id, upd); if(old.token) await qPublish({...old, ...upd}); S.qOpenId = old.id; }
       else { const no = await api.claimQuoteNo(), date = todayStr(); const ref = await api.add("quotes", {...base, no, date, validUntil: addDays(date, vd), status:"draft"}); S.qOpenId = ref.id; }
     }, "報價已儲存");
+    if(!ok && btn){ btn.disabled = false; btn.textContent = "儲存報價"; }
     if(ok){ closeSheet(); S.tab = "quotes"; render(); setTimeout(() => quoteView(S.qOpenId), 250); } },
   qSend: async id => { let q = (S.quotes||[]).find(x => x.id===id); if(!q) return; if(!q.phone) toast("這位客戶沒有電話，可以用 📄 PDF 改傳 email");
     if(await run(async () => { q = await qPublish(q); })) qSendForm(q); },
@@ -1858,11 +1865,16 @@ const CHANGE = {
   smsRefresh: (el) => { const j = S.jobs.find(x=>x.id===el.dataset.id); $("#f").elements.msg.value = buildSms(j, fval("date"), fval("time"), el.dataset.kind||"confirm"); syncSmsLink(); }
 };
 
+// 防止連按：同一個動作還在處理中（例如儲存），再按會被忽略，按鈕也會暫時變灰
+const BUSY = new Set();
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-a]"); if(!el) return;
-  const fn = A[el.dataset.a]; if(!fn) return;
+  const key = el.dataset.a, fn = A[key]; if(!fn) return;
   if(el.tagName==="BUTTON" || el.id==="mask") e.preventDefault();
-  fn(el.dataset.id, el, e);
+  if(BUSY.has(key)) return;
+  const r = fn(el.dataset.id, el, e);
+  if(r && typeof r.then === "function"){ BUSY.add(key); const isBtn = el.tagName==="BUTTON"; if(isBtn) el.disabled = true;
+    Promise.resolve(r).catch(() => {}).finally(() => { BUSY.delete(key); if(isBtn && el.isConnected) el.disabled = false; }); }
 });
 document.addEventListener("change", e => { const k = e.target.dataset.change; if(k && CHANGE[k]) CHANGE[k](e.target); });
 function syncSmsLink(){ const a = $("#smsLink"); if(!a) return; const j = S.jobs.find(x=>x.id===a.dataset.id); a.href = smsHref(j.phone, fval("msg")); }
