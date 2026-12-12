@@ -640,7 +640,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.14</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.17</div>`;
 }
 
 
@@ -1053,7 +1053,7 @@ function closeInvoice(){ const v = $("#invView"); if(v) v.style.display = "none"
 
 /* ---------------- 報價系統（v5.3） ---------------- */
 // 報價單只給 admin 看；價格只存在報價裡，不會出現在排班、隊長畫面或報表金額
-const Q_TYPES = [["eol","End of lease clean","退租清潔","eol"],["deep","Deep clean","深層清潔","deep"],["home","Home cleaning","居家清潔","regular"],["oneoff","One-off clean","一次性清潔","oneoff"],
+const Q_TYPES = [["eol","End of lease clean","退租清潔","eol"],["deep","Deep clean","深層清潔","deep"],["home","Home cleaning","居家清潔","regular"],["first","First-time clean","第一次清潔","regular"],["oneoff","One-off clean","一次性清潔","oneoff"],
   ["commercial","Commercial cleaning","商業清潔","commercial"],["strata","Strata common area cleaning","Strata 公共區域","strata"],["carpet","Carpet steam cleaning","地毯清洗","carpet"]];
 const qType = k => Q_TYPES.find(t => t[0]===k) || Q_TYPES[0];
 const Q_FREQ = [["","One-off","一次性"],["weekly","Weekly","每週"],["fortnightly","Fortnightly","每兩週"],["3weekly","Every 3 weeks","每三週"],["monthly","Monthly","每月"]];
@@ -1091,6 +1091,7 @@ const Q_HOME_ADDONS = [
   {d:"Mould removal", u:60, zh:"除霉 $60"}];
 const Q_PRESETS = {
   home: [{base:1, d:"Home cleaning", u:0, zh:"居家清潔（基本）"}, ...Q_HOME_ADDONS, ...Q_CARPET],
+  first: [{base:1, d:"First-time clean", u:0, zh:"第一次清潔（基本）"}, ...Q_HOME_ADDONS, ...Q_CARPET],
   oneoff: [{base:1, d:"One-off clean", u:0, zh:"一次性清潔（基本）"}, ...qX("mould","win","slide","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
   deep: [{base:1, d:"Deep clean", u:0, zh:"深層清潔（基本）"}, ...qX("oven","fridge","win","slide","blinds","shutters","balcony","mould","wallwash"), ...Q_CARPET],
   eol: [{base:1, d:"End of lease clean", u:0, zh:"退租清潔（基本）"}, ...qX("mould","win","slide","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
@@ -1100,6 +1101,7 @@ const Q_PRESETS = {
 };
 const Q_SCOPE = {
   home: "Kitchen, bathrooms, toilets and living areas cleaned\nBenchtops, sinks, splashbacks and appliance exteriors wiped\nDusting of reachable surfaces, skirting boards and light switches\nFloors vacuumed and mopped\nMSJ attention to detail: door frame tops and window tracks\nOven, fridge and inside cupboards are available as add-ons",
+  first: "First-time clean to bring the home up to MSJ standard\nKitchen, bathrooms, toilets and living areas cleaned\nBenchtops, sinks, splashbacks and appliance exteriors wiped\nDusting of reachable surfaces, skirting boards and light switches\nFloors vacuumed and mopped\nMSJ attention to detail: door frame tops and window tracks\nOven, rangehood and other add-ons are one-off items, not included in regular cleans",
   deep: "Everything in a standard home clean, plus:\nCupboard fronts, door frames and skirting boards detailed\nWindow and sliding-door tracks, light fittings and fan blades\nBuild-up removed from bathrooms, tiles and kitchen surfaces\nMSJ attention to detail: door frame tops, power points and other hard-to-reach spots\nOven clean is available as an add-on",
   oneoff: "One-off top-to-bottom clean of the whole home\nKitchen: benchtops, sink, splashback, cooktop and cupboard fronts\nBathrooms, toilets and laundry fully cleaned and descaled\nSkirting boards, door frames, light switches, window and sliding-door tracks\nFloors vacuumed and mopped\nMSJ attention to detail: door frame tops, door handles and other easy-to-miss spots",
   eol: "Full end of lease clean to real estate inspection standard\nKitchen: oven, rangehood and cooktop included; benchtops, sink and splashback\nCupboards and wardrobes: doors inside and out, inside (must be empty) and on top\nBathrooms, toilets and laundry fully cleaned and descaled\nSkirting boards, door frames, light switches, window and sliding-door tracks\nFloors vacuumed and mopped\nMSJ attention to detail: tops of cupboards, high shelf tops, door frame tops and other high, hidden spots\nBefore and after photos provided",
@@ -1107,6 +1109,15 @@ const Q_SCOPE = {
   strata: "Common areas: corridors, walkways and laundry room\nFloors swept, vacuumed and mopped\nHandrails, doors, glass and touch points wiped\nWall stains removed where present\nAny issues found on site reported to the strata manager",
   carpet: "Steam extraction with our own commercial-grade machine\nPre-treatment of high-traffic areas and common stains\nPriced per space (bedroom, living area, hallway)\nRugs quoted from a photo"
 };
+// 定期清潔選項（Regular clean – your choices）
+const Q_REG_FREQ = [["weekly","Weekly",20,"每週"],["fortnightly","Every 2 weeks (fortnightly)",15,"每兩週"],["3weekly","Every 3 weeks",10,"每三週"],["monthly","Every 4 weeks (monthly)",5,"每四週"]];
+const qRegOk = q => !!(q.reg && q.reg.on && Number(q.reg.rate) > 0);
+const qRegRows = q => { const r = q.reg || {}, rc = Math.round(Number(r.rate||0) * 100), base = rc / 100, inc = Math.round(rc * 1.1) / 100;
+  return {base, inc, rows: Q_REG_FREQ.map(([k, en, def, zh]) => { const pct = Math.min(90, Math.max(0, Number(r.pct?.[k] ?? def) || 0));
+    const exC = Math.round(rc * (100 - pct) / 100), gC = Math.round(exC / 10);   // 外加 GST
+    return {k, en, zh, pct, ex: exC/100, gst: gC/100, price: (exC + gC)/100}; })}; };
+const qRegHtml = q => { if(!(Number(q.reg?.rate) > 0)) return `<div class="small">填「每次標準價」後，這裡會算出各頻率的含稅價。</div>`;
+  const {base, inc, rows} = qRegRows(q); return `<div class="small">標準價：<b>${esc(moneyD(base))} + GST</b>（含稅 ${esc(moneyD(inc))}）／次</div>` + rows.map(x => `<div class="row"><span class="grow">${esc(x.zh)}（${esc(x.pct)}% off）</span><span>${esc(moneyD(x.ex))} + GST = <b>${esc(moneyD(x.price))}</b></span></div>`).join(""); };
 const DEFAULT_SMS_QUOTE = "Hi {name}, thank you for considering MSJ Spotless Solution. Your quote {quoteno} for {service} is {total} inc GST. You can view and accept it here: {link}\nAny questions, just reply here. Thanks!";
 const qNo = q => q.no ? "Q" + q.no : "（未編號）";
 const qSum = q => { const ex = r2((q.items||[]).reduce((a,i) => a + (Number(i.qty)||0)*(Number(i.unit)||0), 0)); const gst = r2(ex*0.1); return {ex, gst, total: r2(ex+gst)}; };
@@ -1166,7 +1177,7 @@ function quoteForm(q){
     <label>服務類型</label><select name="type" data-change="qType">${Q_TYPES.map(t => opt(t[0], t[2] + " · " + t[1], d.type)).join("")}</select>
     <div class="two"><div><label>頻率</label><select name="freq">${Q_FREQ.map(x => opt(x[0], x[2], d.freq||"")).join("")}</select></div>
       <div><label>有效天數</label><input name="validDays" type="number" inputmode="numeric" min="1" max="180" value="${esc(d.validDays||30)}"></div></div>
-    ${["eol","home","deep","oneoff"].includes(d.type)?`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label>房間數</label><input name="bed" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bed||"")}"></div><div><label>浴室數</label><input name="bath" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bath||"")}"></div><div><label>客廳數</label><input name="living" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.living||"")}"></div></div>`:""}
+    ${["eol","home","first","deep","oneoff"].includes(d.type)?`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label>房間數</label><input name="bed" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bed||"")}"></div><div><label>浴室數</label><input name="bath" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bath||"")}"></div><div><label>客廳數</label><input name="living" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.living||"")}"></div></div>`:""}
     <label>項目（金額都是未稅，GST 自動加 10%）</label>
     <div class="qhead"><span>項目說明（英文，會印在報價單）</span><span>數量</span><span>單價 $</span><span></span></div>
     <div id="qItems">${(d.items||[]).map((it,i) => `<div class="qrow"><input name="d_${i}" maxlength="120" value="${esc(it.d||"")}"><input name="q_${i}" type="number" inputmode="decimal" step="1" value="${esc(it.qty??1)}" data-input="qCalc"><input name="u_${i}" type="number" inputmode="decimal" step="0.01" value="${esc(it.unit??"")}" data-input="qCalc" placeholder="0"><button class="btn ghost" data-a="qDelRow" data-id="${i}">✕</button></div>`).join("")}</div>
@@ -1174,6 +1185,14 @@ function quoteForm(q){
     <div class="small" style="margin:10px 0 4px">快速加入（點一下加一行，價格可以改）：</div>
     <div class="qchips">${(Q_PRESETS[d.type]||[]).map((p,i) => `<button class="btn" data-a="qAddPreset" data-id="${i}">${esc(p.zh)}</button>`).join("")}</div>
     <div class="qtot" id="qTot">${qTotHtml(ex, gst, total, d.freq)}</div>
+    ${["home","first"].includes(d.type)?`<div class="card" style="margin-top:12px;padding:10px">
+      <label class="addon" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="regOn" ${d.reg?.on?"checked":""} data-change="qRegToggle"><span><b>🔁 附上定期清潔選項</b>（Regular clean – your choices）</span></label>
+      <div id="qRegBox" style="display:${d.reg?.on?"block":"none"}">
+        <label>定期清潔內容（英文，印在報價單）</label><input name="regDesc" maxlength="120" value="${esc(d.reg?.desc||"")}" placeholder="e.g. 1 Bed + 1 Bath + Living & Dining + Kitchen + Study">
+        <label>每次標準價 $（未稅）</label><input name="regRate" type="number" inputmode="decimal" step="0.01" value="${esc(d.reg?.rate??"")}" data-input="qCalc" placeholder="e.g. 135">
+        <label>折扣 %</label><div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px">${Q_REG_FREQ.map(([k,,def,zh]) => `<div><div class="small">${zh}</div><input name="regPct_${k}" type="number" inputmode="numeric" min="0" max="90" value="${esc(d.reg?.pct?.[k] ?? def)}" data-input="qCalc"></div>`).join("")}</div>
+        <div id="qReg" style="margin-top:8px">${qRegHtml(d)}</div>
+      </div></div>`:""}
     <label>服務內容（印在報價單上，一行一項，可以改）</label><textarea name="scope" style="min-height:150px">${esc(d.scope||"")}</textarea>
     <label>備註（選填，印在報價單上）</label><textarea name="notes" style="min-height:70px" placeholder="e.g. Access via key safe. Price based on property being empty.">${esc(d.notes||"")}</textarea>
     <div style="height:14px"></div><button class="btn pri full" data-a="saveQuote">儲存報價</button></form>`);
@@ -1183,6 +1202,8 @@ function qRead(){
   const d = S.qDraft || {}, f = $("#f"); if(!f) return d;
   ["clientId","nName","nPhone","nEmail","nAddr","type","freq","validDays","bed","bath","living","scope","notes"].forEach(k => { if(f.elements[k]) d[k] = f.elements[k].value; });
   d.items = (d.items||[]).map((it,i) => ({...it, d: (f.elements["d_"+i]?.value ?? it.d).slice(0,120), qty: f.elements["q_"+i]?.value ?? it.qty, unit: f.elements["u_"+i]?.value ?? it.unit}));
+  if(f.elements.regOn) d.reg = {on: f.elements.regOn.checked, desc: String(f.elements.regDesc.value||"").slice(0,120), rate: f.elements.regRate.value,
+    pct: Object.fromEntries(Q_REG_FREQ.map(([k]) => [k, f.elements["regPct_"+k].value]))};
   return d;
 }
 function quoteView(id){
@@ -1211,6 +1232,7 @@ async function qPublish(q){
   const pub = {no: qNo(q), firstName: qFirst(q.clientName), address: String(q.address||"").slice(0,160), service: qType(q.type)[1], freq: q.freq ? qFreq(q.freq)[1] : "",
     items: (q.items||[]).filter(i => Number(i.qty) && Number(i.unit)).slice(0,30).map(i => ({d: String(i.d||"").slice(0,120), qty: Number(i.qty), unit: Number(i.unit)})),
     ex, gst, total, scope: String(q.scope||"").split("\n").map(s => s.trim()).filter(Boolean).slice(0,15).map(s => s.slice(0,160)), notes: String(q.notes||"").slice(0,600),
+    ...(qRegOk(q) ? {reg: {desc: String(q.reg.desc||"").slice(0,120), inc: qRegRows(q).inc, base: qRegRows(q).base, rows: qRegRows(q).rows.map(x => ({f: x.en, pct: x.pct, ex: x.ex, gst: x.gst, price: x.price}))}} : {}),
     date: q.date, validUntilStr: q.validUntil, validUntil: new Date(q.validUntil + "T23:59:59"), phone: "0410 676 909"};
   await api.set("quoteTokens", t, pub);
   if(!q.token) await api.update("quotes", q.id, {token: t});
@@ -1287,7 +1309,21 @@ function buildQuotePdf(q){
   text(SX+8, y, "Subtotal (excl. GST)", 9.5, {bold:true}); text(W-M-8, y, moneyD(ex), 9.5, {align:"right"}); y += 18;
   text(SX+8, y, "GST (10%)", 9.5, {bold:true}); text(W-M-8, y, moneyD(gst), 9.5, {align:"right"}); y += 10;
   rect(SX, y, W-M-SX, 26, NAVY, null); text(SX+8, y+17, "TOTAL INC GST" + (per ? " (PER VISIT)" : ""), 9.5, {bold:true, color:WHITE}); text(W-M-8, y+17, moneyD(total), 11, {bold:true, color:WHITE, align:"right"});
-  y += 50;
+  y += 42;
+  // 定期清潔選項（外加 GST）
+  if(qRegOk(q)){ const {base, inc, rows: rr} = qRegRows(q);
+    need(70); text(M, y, "Regular clean - your choices", 11, {bold:true, color:NAVY}); y += 15;
+    wrap("Ongoing home clean" + (q.reg.desc ? " (" + q.reg.desc + ")" : "") + " at " + moneyD(base) + " + GST per clean (" + moneyD(inc) + " incl. GST). Choose a frequency for a discount; one-off add-ons are not included.", 9, false, CW)
+      .forEach(l => { need(13); text(M, y, l, 9); y += 12; });
+    y += 4; need(20 + rr.length*19 + 26);
+    const rx = [M, M + CW*0.40, M + CW*0.55, M + CW*0.72, M + CW*0.84, W-M];
+    rect(M, y, CW, 20, NAVY, null); text(rx[0]+8, y+14, "FREQUENCY", 8.5, {bold:true, color:WHITE}); text((rx[1]+rx[2])/2, y+14, "DISCOUNT", 8.5, {bold:true, color:WHITE, align:"center"});
+    text(rx[3]-8, y+14, "PRICE", 8.5, {bold:true, color:WHITE, align:"right"}); text(rx[4]-8, y+14, "GST", 8.5, {bold:true, color:WHITE, align:"right"}); text(rx[5]-8, y+14, "TOTAL", 8.5, {bold:true, color:WHITE, align:"right"}); y += 20;
+    rr.forEach((x, i) => { if(i % 2) rect(M, y, CW, 19, LIGHT, null); text(rx[0]+8, y+13, x.en, 9.5); text((rx[1]+rx[2])/2, y+13, x.pct ? x.pct + "% off" : "-", 9.5, {align:"center"});
+      text(rx[3]-8, y+13, moneyD(x.ex), 9.5, {align:"right"}); text(rx[4]-8, y+13, moneyD(x.gst), 9.5, {align:"right"}); text(rx[5]-8, y+13, moneyD(x.price), 9.5, {bold:true, align:"right"}); y += 19; });
+    hline(y, [0.8,0.8,0.8], 0.75); y += 14;
+    wrap("Prices per clean, GST added on top. The first clean is charged as quoted above. The regular discount applies from the second clean onwards while the schedule is maintained.", 8, false, CW).forEach(l => { need(12); text(M, y, l, 8, {color:GREY}); y += 11; });
+    y += 14; }
   // 服務內容
   const scope = String(q.scope||"").split("\n").map(s => s.trim()).filter(Boolean);
   if(scope.length){ need(40); text(M, y, "What's included", 11, {bold:true, color:NAVY}); y += 16;
@@ -1296,12 +1332,12 @@ function buildQuotePdf(q){
   if(q.notes){ need(40); text(M, y, "Notes", 11, {bold:true, color:NAVY}); y += 16;
     String(q.notes).split("\n").forEach(p => wrap(p, 9.5, false, CW).forEach(l => { need(14); text(M, y, l, 9.5); y += 13; })); y += 10; }
   // 條款
-  need(110); text(M, y, "Terms", 11, {bold:true, color:NAVY}); y += 16;
-  ["All prices in AUD. GST (10%) is shown separately and included in the total.",
+  const terms = ["All prices in AUD and exclude GST. GST (10%) is added on top and shown in the total.",
    "This quote is valid until " + dmy(q.validUntil) + ". Prices are based on the details provided and an inspection where applicable.",
-   "Fully insured: $10 million public liability insurance and workers compensation.",
-   "To accept, tap the link in our text message or reply to us. Payment details are provided on your tax invoice."]
-    .forEach(s => wrap(s, 8.5, false, CW).forEach(l => { need(12); text(M, y, l, 8.5, {color:GREY}); y += 12; }));
+   "Fully insured ($10 million public liability + workers compensation). To accept, tap the link in our text or reply to us."].flatMap(s => wrap(s, 8.5, false, CW));
+  if(y + 16 + (terms.length-1)*12 + 4 > H - 52) need(9999);
+  text(M, y, "Terms", 11, {bold:true, color:NAVY}); y += 16;
+  terms.forEach(l => { text(M, y, l, 8.5, {color:GREY}); y += 12; });
   footer();
   if(pages.length > 1) pages.forEach((p, i) => { ops = p; text(W-M, 22, qNo(q) + "  |  Page " + (i+1) + " of " + pages.length, 7.5, {color:GREY, align:"right"}); });
   // 組成 PDF（可多頁）
@@ -1702,6 +1738,7 @@ const A = {
     if(!c){ clientId = ""; if(!String(d.nName||"").trim()) return toast("請填客戶姓名"); }
     const items = (d.items||[]).map(i => ({...(i.k?{k:i.k}:{}), ...(i.base?{base:1}:{}), d: String(i.d||"").trim().slice(0,120), qty: Math.max(0, Number(i.qty)||0), unit: Math.max(0, r2(Number(i.unit)||0))})).filter(i => i.d).slice(0,30);
     if(!items.some(i => i.qty && i.unit)) return toast("至少要有一個項目填好數量和單價");
+    if(d.reg?.on && ["home","first"].includes(d.type) && !(Number(d.reg.rate) > 0)) return toast("請填定期清潔的「每次標準價」，或取消勾選定期清潔選項");
     const blank = items.filter(i => !(i.qty && i.unit));
     if(blank.length && !confirmDo("這些項目沒填價錢或數量，不會印在報價單上：\n\n" + blank.map(i => "• " + i.d).join("\n") + "\n\n要先回去填嗎？按「取消」回去填，按「確定」照樣儲存。")) return;
     const vd = Math.min(180, Math.max(1, parseInt(d.validDays,10) || 30));
@@ -1710,7 +1747,9 @@ const A = {
           serviceType: qType(d.type)[3], recurring:false, freqDays:0, notes:"", accessInfo:"", source:"", referredBy:"", addons:[], status:"quote"};
         const ref = await api.add("clients", nc); clientId = ref.id; c = {id: ref.id, ...nc}; }
       const base = {clientId, clientName: c.name||"", phone: c.phone||"", address: c.address||"", email: c.email||"", type: qType(d.type)[0], freq: qFreq(d.freq)[0], validDays: vd,
-        bed: String(d.bed||"").slice(0,3), bath: String(d.bath||"").slice(0,3), living: String(d.living||"").slice(0,3), items, scope: String(d.scope||"").slice(0,2000), notes: String(d.notes||"").slice(0,1000)};
+        bed: String(d.bed||"").slice(0,3), bath: String(d.bath||"").slice(0,3), living: String(d.living||"").slice(0,3), items,
+        reg: ["home","first"].includes(qType(d.type)[0]) && d.reg?.on && Number(d.reg.rate) > 0 ? {on:true, desc: String(d.reg.desc||"").trim().slice(0,120), rate: Math.max(0, r2(Number(d.reg.rate)||0)),
+          pct: Object.fromEntries(Q_REG_FREQ.map(([k,,def]) => [k, Math.min(90, Math.max(0, Number(d.reg.pct?.[k] ?? def) || 0))]))} : null, scope: String(d.scope||"").slice(0,2000), notes: String(d.notes||"").slice(0,1000)};
       const old = d.id ? (S.quotes||[]).find(x => x.id===d.id) : null;
       if(old){ const upd = {...base, validUntil: addDays(old.date||todayStr(), vd)}; await api.update("quotes", old.id, upd); if(old.token) await qPublish({...old, ...upd}); S.qOpenId = old.id; }
       else { const no = await api.claimQuoteNo(), date = todayStr(); const ref = await api.add("quotes", {...base, no, date, validUntil: addDays(date, vd), status:"draft"}); S.qOpenId = ref.id; }
@@ -1792,6 +1831,7 @@ const A = {
 };
 
 const CHANGE = {
+  qRegToggle: el => { const b = $("#qRegBox"); if(b) b.style.display = el.checked ? "block" : "none"; },
   qClient: el => { const n = $("#qNew"); if(n) n.style.display = el.value ? "none" : "block"; },
   qType: () => { const old = S.qDraft?.type, d = qRead(); if(old===d.type) return;
     if(!String(d.scope||"").trim() || d.scope===Q_SCOPE[old]) d.scope = Q_SCOPE[d.type] || "";
@@ -1829,7 +1869,7 @@ function syncSmsLink(){ const a = $("#smsLink"); if(!a) return; const j = S.jobs
 document.addEventListener("input", e => {
   if(e.target.dataset.input==="smsMsg") return syncSmsLink();
   if(e.target.dataset.input==="invCalc") return CHANGE.invCalc();
-  if(e.target.dataset.input==="qCalc"){ const d = qRead(), t = qSum(d), el = $("#qTot"); if(el) el.innerHTML = qTotHtml(t.ex, t.gst, t.total, d.freq); return; }
+  if(e.target.dataset.input==="qCalc"){ const d = qRead(), t = qSum(d), el = $("#qTot"); if(el) el.innerHTML = qTotHtml(t.ex, t.gst, t.total, d.freq); const rg = $("#qReg"); if(rg) rg.innerHTML = qRegHtml(d); return; }
   if(e.target.dataset.input==="qMsg"){ const a = $("#qSmsLink"); const q = a && (S.quotes||[]).find(x => x.id===a.dataset.id); if(q) a.href = smsHref(q.phone, fval("msg")); return; }
   if(e.target.dataset.input==="q"){
     S.q = e.target.value; const pos = e.target.selectionStart; render();
