@@ -640,7 +640,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.7</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.11</div>`;
 }
 
 
@@ -1066,14 +1066,32 @@ const Q_CARPET = [
   {k:"carpet", d:"Carpet steam clean - hallway + staircase", u:80, zh:"地毯 走廊＋樓梯 $80"}];
 const Q_EXTRA = {
   oven:{k:"oven", d:"Oven clean", u:60, zh:"烤箱 $60"}, fridge:{k:"fridge", d:"Fridge clean (inside)", u:0, zh:"冰箱（自填）"},
-  win:{k:"window", d:"Windows", u:10, zh:"窗戶 $10/個"}, slide:{k:"window", d:"Sliding windows", u:20, zh:"推拉窗 $20/個"},
-  blinds:{d:"Venetian blinds", u:30, zh:"Venetian 百葉簾 $30/組"}, shutters:{d:"Shutters", u:20, zh:"Shutter 百葉窗 $20/組"},
+  win:{k:"window", d:"Windows (each)", u:10, zh:"窗戶 $10/個"}, slide:{k:"window", d:"Sliding windows (each)", u:20, zh:"推拉窗 $20/個"},
+  blinds:{d:"Venetian blinds (per set)", u:30, zh:"Venetian 百葉簾 $30/組"}, shutters:{d:"Shutters (per set)", u:20, zh:"Shutter 百葉窗 $20/組"},
   balcony:{k:"balcony", d:"Balcony clean", u:0, zh:"陽台 Balcony（自填）"}, mould:{d:"Mould removal", u:60, zh:"除霉 $60"},
   wallwash:{k:"walls", d:"Wall perimeter wash", u:0, zh:"牆邊清洗（自填）"}, brush:{k:"walls", d:"Brush wall", u:0, zh:"刷牆（自填）"}};
 const qX = (...ks) => ks.map(k => Q_EXTRA[k]);
+// 居家清潔 add-on（照官網價目表）
+const Q_HOME_ADDONS = [
+  {k:"oven", d:"Oven clean", u:60, zh:"烤箱 $60"},
+  {d:"Rangehood clean", u:40, zh:"抽油煙機 Rangehood $40"},
+  {k:"fridge", d:"Fridge clean", u:50, zh:"冰箱 $50"},
+  {d:"Inside cupboards (1-3 bed, must be empty)", u:50, zh:"櫃子內部 1-3房 $50"},
+  {d:"Inside cupboards (4-6 bed, must be empty)", u:110, zh:"櫃子內部 4-6房 $110"},
+  {k:"window", d:"Sliding windows + tracks (per panel)", u:20, zh:"推拉窗＋軌道 $20/片"},
+  {d:"Shutters (per set)", u:10, zh:"Shutter 百葉窗 $10/組"},
+  {d:"Venetian blinds (per blind)", u:20, zh:"Venetian 百葉簾 $20/個"},
+  {d:"Patio", u:25, zh:"Patio $25"},
+  {k:"balcony", d:"Balcony clean", u:0, zh:"陽台 Balcony（自填）"},
+  {d:"Garage sweep & remove cobwebs", u:25, zh:"車庫掃地＋蜘蛛網 $25"},
+  {d:"Study / office / multipurpose room (per room)", u:15, zh:"書房／辦公室／多用途房 $15/間"},
+  {d:"Separate toilet", u:10, zh:"獨立廁所 $10"},
+  {d:"Powder room", u:15, zh:"Powder room $15"},
+  {d:"Indoor glass handrail (per panel)", u:20, zh:"室內玻璃扶手 $20/片"},
+  {d:"Mould removal", u:60, zh:"除霉 $60"}];
 const Q_PRESETS = {
-  home: [{base:1, d:"Home cleaning", u:0, zh:"居家清潔（基本）"}, ...qX("oven","fridge","win","slide","blinds","shutters","balcony","mould"), ...Q_CARPET],
-  oneoff: [{base:1, d:"One-off clean", u:0, zh:"一次性清潔（基本）"}, ...qX("oven","fridge","win","slide","blinds","shutters","balcony","mould"), ...Q_CARPET],
+  home: [{base:1, d:"Home cleaning", u:0, zh:"居家清潔（基本）"}, ...Q_HOME_ADDONS, ...Q_CARPET],
+  oneoff: [{base:1, d:"One-off clean", u:0, zh:"一次性清潔（基本）"}, ...qX("mould","win","slide","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
   deep: [{base:1, d:"Deep clean", u:0, zh:"深層清潔（基本）"}, ...qX("oven","fridge","win","slide","blinds","shutters","balcony","mould","wallwash"), ...Q_CARPET],
   eol: [{base:1, d:"End of lease clean", u:0, zh:"退租清潔（基本）"}, ...qX("mould","win","slide","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
   commercial: [{base:1, d:"Commercial cleaning - per visit", u:0, zh:"商業清潔（每次）"}, {d:"Consumables supply", u:0, zh:"耗材（自填）"}, ...Q_CARPET],
@@ -1081,11 +1099,11 @@ const Q_PRESETS = {
   carpet: [...Q_CARPET, {k:"carpet", d:"Rug clean (quoted from photo)", u:0, zh:"小地毯（看照片報價）"}]
 };
 const Q_SCOPE = {
-  home: "Kitchen, bathrooms, toilets and living areas cleaned\nBenchtops, sinks, splashbacks and appliance exteriors wiped\nFloors vacuumed and mopped\nDusting of reachable surfaces, skirting boards and light switches\nMSJ attention to detail: door frame tops, tracks and high shelf tops",
-  oneoff: "One-off clean of the whole home, no ongoing booking required\nKitchen: benchtops, sink, splashback, cooktop and appliance exteriors\nBathrooms and toilets cleaned and sanitised\nDusting of reachable surfaces, skirting boards and light switches\nFloors vacuumed and mopped\nMSJ attention to detail: door frame tops, tracks and high shelf tops",
-  deep: "Everything in a standard home clean, plus:\nCupboard fronts, door frames and skirting boards detailed\nWindow and sliding-door tracks, light fittings and fan blades\nBuild-up removed from bathrooms, tiles and kitchen surfaces\nMSJ attention to detail: tops of cupboards and other hard-to-reach spots",
-  eol: "Full end of lease clean to real estate inspection standard\nOven, rangehood and cooktop included\nCupboards and wardrobes inside, outside and on top (must be empty)\nBathrooms, toilets and laundry fully cleaned and descaled\nSkirting boards, door frames, light switches, window and door tracks\nFloors vacuumed and mopped\nMSJ attention to detail: the high and hidden spots most cleaners skip",
-  commercial: "Toilets and amenities cleaned, sanitised and polished\nConsumables replaced when out (paper towel, toilet paper, soap)\nAll desk and workstation bins emptied and relined\nKitchen / tearoom fully cleaned: benches, sink, microwave, cupboards and floor\nDesks and surfaces dusted and wiped; floors vacuumed and mopped",
+  home: "Kitchen, bathrooms, toilets and living areas cleaned\nBenchtops, sinks, splashbacks and appliance exteriors wiped\nDusting of reachable surfaces, skirting boards and light switches\nFloors vacuumed and mopped\nMSJ attention to detail: door frame tops, tracks and high shelf tops\nOven, fridge and inside cupboards are available as add-ons",
+  deep: "Everything in a standard home clean, plus:\nCupboard fronts, door frames and skirting boards detailed\nWindow and sliding-door tracks, light fittings and fan blades\nBuild-up removed from bathrooms, tiles and kitchen surfaces\nMSJ attention to detail: tops of cupboards and other hard-to-reach spots\nOven clean is available as an add-on",
+  oneoff: "One-off top-to-bottom clean of the whole home\nKitchen: benchtops, sink, splashback, cooktop and cupboard fronts\nBathrooms, toilets and laundry fully cleaned and descaled\nSkirting boards, door frames, light switches, window and sliding-door tracks\nFloors vacuumed and mopped\nMSJ attention to detail: tops of cupboards, door frame tops and other high, hidden spots",
+  eol: "Full end of lease clean to real estate inspection standard\nKitchen: oven, rangehood and cooktop included; benchtops, sink and splashback\nCupboards and wardrobes: doors inside and out, inside (must be empty) and on top\nBathrooms, toilets and laundry fully cleaned and descaled\nSkirting boards, door frames, light switches, window and sliding-door tracks\nFloors vacuumed and mopped\nMSJ attention to detail: tops of cupboards, door frame tops and other high, hidden spots\nBefore and after photos provided",
+  commercial: "Toilets and amenities cleaned, sanitised and polished\nConsumables replaced when out (paper towel, toilet paper, soap)\nAll desk and workstation bins emptied and relined\nKitchen / tearoom fully cleaned: benches, sink, microwave inside and out, cupboards and floor\nDesks and surfaces dusted and wiped; floors vacuumed and mopped",
   strata: "Common areas: corridors, walkways and laundry room\nFloors swept, vacuumed and mopped\nHandrails, doors, glass and touch points wiped\nWall stains removed where present\nAny issues found on site reported to the strata manager",
   carpet: "Steam extraction with our own commercial-grade machine\nPre-treatment of high-traffic areas and common stains\nPriced per space (bedroom, living area, hallway)\nRugs quoted from a photo"
 };
@@ -1778,7 +1796,9 @@ const CHANGE = {
   qType: () => { const old = S.qDraft?.type, d = qRead(); if(old===d.type) return;
     if(!String(d.scope||"").trim() || d.scope===Q_SCOPE[old]) d.scope = Q_SCOPE[d.type] || "";
     d.items.forEach(i => { if(i.base && (!i.d || i.d===qType(old)[1] || (Q_PRESETS[old]||[]).some(p => p.base && p.d===i.d))) i.d = qType(d.type)[1]; });
-    if(["commercial","strata"].includes(d.type) && !d.freq) d.freq = "weekly";
+    const rec = t => ["commercial","strata"].includes(t);
+    if(rec(d.type) && !d.freq) d.freq = "weekly";
+    else if(["eol","oneoff"].includes(d.type) || (rec(old) && !rec(d.type) && d.freq==="weekly")) d.freq = "";
     quoteForm(d); },
   invCalc: () => { const f = $("#f"); if(!f || !f.elements.gstMode) return; const m = fval("gstMode"), a = Number(fval("total"));
     $("#amtLabel").textContent = m==="ex" ? "未稅金額 $" : "金額 $（含 GST）";
