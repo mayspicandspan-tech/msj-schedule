@@ -25,7 +25,7 @@ h3{font-size:16px;margin:0 0 8px;color:var(--navy)}
 .tot .row{padding:3px 0}.big{font-size:20px;font-weight:700;color:var(--navy);border-top:2px solid var(--navy);margin-top:6px;padding-top:8px}
 ul{margin:0;padding-left:20px}li{margin:3px 0}
 label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
-input,textarea{width:100%;padding:12px;border:2px solid var(--line);border-radius:12px;font-family:inherit;font-size:16px}
+input,textarea,select{width:100%;background:#fff;padding:12px;border:2px solid var(--line);border-radius:12px;font-family:inherit;font-size:16px}
 textarea{min-height:90px;resize:vertical}
 .btn{display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--ok);color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:12px}
 .btn.g{background:#fff;color:var(--sub);border:2px solid var(--line);font-weight:600}
@@ -76,6 +76,7 @@ async function main(){
   const expired = q.validUntilStr && q.validUntilStr < today;
   const per = q.freq ? " per visit" : "";
   const items = Array.isArray(q.items) ? q.items : [], scope = Array.isArray(q.scope) ? q.scope : [];
+  const reg = q.reg && Array.isArray(q.reg.rows) ? q.reg : null, regRows = reg ? reg.rows.slice(0,6) : [];
   app.innerHTML = `
     <div class="card">
       <div class="row"><div class="grow"><h2>Hi ${esc(q.firstName || "there")},</h2><div class="sub">Here's your quote from MSJ Spotless Solution.</div></div><span class="badge">${esc(q.no || "")}</span></div>
@@ -86,11 +87,16 @@ async function main(){
     <div class="card">
       ${items.map(i => `<div class="item row"><div class="grow">${esc(i.d)}${Number(i.qty) !== 1 ? ` <span class="sub">× ${esc(i.qty)}</span>` : ""}</div><div class="amt">${esc(money(Number(i.qty) * Number(i.unit)))}</div></div>`).join("")}
       <div class="tot" style="margin-top:8px">
+        <div class="sub" style="text-align:right;margin-bottom:4px">Prices exclude GST · GST added below</div>
         <div class="row"><span class="grow">Subtotal (excl. GST)</span><span class="amt">${esc(money(q.ex))}</span></div>
         <div class="row"><span class="grow">GST (10%)</span><span class="amt">${esc(money(q.gst))}</span></div>
         <div class="row big"><span class="grow">Total inc GST${esc(per)}</span><span class="amt">${esc(money(q.total))}</span></div>
       </div>
     </div>
+    ${reg ? `<div class="card"><h3>Regular clean – your choices</h3>
+      <div class="sub" style="margin-bottom:8px">Ongoing home clean${reg.desc ? ` (${esc(reg.desc)})` : ""} at a standard rate of ${reg.base != null ? esc(money(reg.base)) + " + GST (" + esc(money(reg.inc)) + " incl. GST)" : esc(money(reg.inc)) + " incl. GST"} per clean. Choose a frequency for a discount.</div>
+      ${regRows.map(r => `<div class="item row"><div class="grow">${esc(r.f)} <span class="sub">${Number(r.pct) ? esc(Number(r.pct)) + "% off" : ""}</span></div><div class="amt">${r.ex != null ? `<span class="sub">${esc(money(r.ex))} + GST = </span>` : ""}${esc(money(r.price))}</div></div>`).join("")}
+      <div class="sub" style="margin-top:6px">The first clean is charged as quoted above. The regular discount applies from the second clean onwards while the schedule is maintained.</div></div>` : ""}
     ${scope.length ? `<div class="card"><h3>What's included</h3><ul>${scope.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
     ${q.notes ? `<div class="card"><h3>Notes</h3><div style="white-space:pre-line">${esc(q.notes)}</div></div>` : ""}
     <div class="card terms">Fully insured with $10 million public liability and workers compensation. All prices in AUD, GST included in the total. Payment details are provided on your tax invoice.</div>
@@ -99,6 +105,7 @@ async function main(){
       : expired ? `<div class="center"><div class="big2">⌛</div><div class="sub">This quote expired on ${esc(dmy(q.validUntilStr))}. Please call or text us on <b>0410 676 909</b> and we'll send you an updated quote.</div></div>`
       : `<h3>Happy to go ahead?</h3>
         <label for="nm">Your name</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Full name">
+        ${reg ? `<label for="rf">Regular cleaning after the first clean? (optional)</label><select id="rf"><option value="">Just the first clean for now</option>${regRows.map((r,i) => `<option value="${i}">${esc(r.f)} – ${esc(money(r.price))}</option>`).join("")}</select>` : ""}
         <label for="cm">Anything we should know? (optional)</label><textarea id="cm" maxlength="1000" placeholder="e.g. preferred dates, access, parking"></textarea>
         <button class="btn" id="acc">✅ Accept quote</button>
         <button class="btn g" id="dec">Not right now</button>
@@ -107,7 +114,8 @@ async function main(){
     </div>`;
   if(stored || expired) return;
   const send = async (decision) => {
-    const name = document.getElementById("nm").value.trim().slice(0,80), comment = document.getElementById("cm").value.trim().slice(0,1000);
+    const rfEl = document.getElementById("rf"), rf = rfEl && rfEl.value !== "" ? regRows[Number(rfEl.value)] : null;
+    const name = document.getElementById("nm").value.trim().slice(0,80), comment = ((rf && decision === "accept" ? "Regular: " + String(rf.f) + " (" + money(rf.price) + ")\n" : "") + document.getElementById("cm").value.trim()).slice(0,1000);
     const err = document.getElementById("err");
     if(decision === "accept" && name.length < 2){ err.textContent = "Please enter your name to accept."; document.getElementById("nm").focus(); return; }
     if(decision === "decline" && !confirm("Let us know you're not going ahead with this quote?")) return;
