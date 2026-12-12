@@ -104,7 +104,7 @@ async function main(){
       ${stored ? `<div class="center"><div class="big2">🙏</div><div class="sub">Thanks — we've already received your response to this quote.</div></div>`
       : expired ? `<div class="center"><div class="big2">⌛</div><div class="sub">This quote expired on ${esc(dmy(q.validUntilStr))}. Please call or text us on <b>0410 676 909</b> and we'll send you an updated quote.</div></div>`
       : `<h3>Happy to go ahead?</h3>
-        <label for="nm">Your name</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Full name">
+        <label for="nm">Your name</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Full name" value="${esc(q.fullName || "")}">
         ${reg ? `<label for="rf">Regular cleaning after the first clean? (optional)</label><select id="rf"><option value="">Just the first clean for now</option>${regRows.map((r,i) => `<option value="${i}">${esc(r.f)} – ${esc(money(r.price))}</option>`).join("")}</select>` : ""}
         <label for="cm">Anything we should know? (optional)</label><textarea id="cm" maxlength="1000" placeholder="e.g. preferred dates, access, parking"></textarea>
         <button class="btn" id="acc">✅ Accept quote</button>
