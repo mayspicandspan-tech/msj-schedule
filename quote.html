@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>MSJ Spotless Solution – Quote</title>
+<script>if (window.top !== window.self) { try { window.top.location = window.self.location; } catch(e) { document.documentElement.style.display = "none"; } }</script>
+<style>
+:root{--navy:#0b2545;--teal:#13a89e;--bg:#f3f5f9;--line:#e3e7ee;--txt:#1b2333;--sub:#5b667a;--ok:#16a34a;--red:#b91c1c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+header{background:var(--navy);color:#fff;padding:22px 20px 28px;text-align:center}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;color:#b9c4d6;font-size:14px}
+main{max-width:560px;margin:-14px auto 0;padding:0 14px 40px}
+.card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(11,37,69,.08);margin-bottom:12px}
+h2{font-size:20px;margin:0 0 2px}
+h3{font-size:16px;margin:0 0 8px;color:var(--navy)}
+.sub{color:var(--sub);font-size:14px}
+.row{display:flex;gap:10px;align-items:baseline}.grow{flex:1}
+.item{padding:8px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}
+.amt{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tot .row{padding:3px 0}.big{font-size:20px;font-weight:700;color:var(--navy);border-top:2px solid var(--navy);margin-top:6px;padding-top:8px}
+ul{margin:0;padding-left:20px}li{margin:3px 0}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+input,textarea{width:100%;padding:12px;border:2px solid var(--line);border-radius:12px;font-family:inherit;font-size:16px}
+textarea{min-height:90px;resize:vertical}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:var(--ok);color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:12px}
+.btn.g{background:#fff;color:var(--sub);border:2px solid var(--line);font-weight:600}
+.btn.r{background:var(--red)}
+.btn:disabled{opacity:.5}
+.center{text-align:center}.big2{font-size:44px;margin:4px 0}
+.err{color:var(--red);font-size:14px;margin-top:8px;min-height:20px}
+.terms{font-size:13px;color:var(--sub)}
+.badge{display:inline-block;background:#e0f5f3;color:#0c7a72;border-radius:8px;padding:2px 8px;font-size:13px;font-weight:600}
+footer{text-align:center;color:var(--sub);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<header><h1>MSJ Spotless Solution</h1><p>Trust. Connect. Clean.</p></header>
+<main id="app"><div class="card center"><div class="sub">Loading your quote…</div></div></main>
+<footer>MSJ Spotless Solution Pty Ltd · ABN 44 684 703 526 · Epping NSW</footer>
+
+<script type="module">
+{
+const CONFIG = {
+  apiKey: "AIzaSyB_AaWYwTJFzar0Xaw5G5Jbl-WvNNZ5SjY",
+  authDomain: "msj---schedules.firebaseapp.com",
+  projectId: "msj---schedules",
+  appId: "1:1019475147132:web:6d8a2b600fae4cfdf54cf9"
+};
+const app = document.getElementById("app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => "$" + (Number(n)||0).toLocaleString("en-AU", {minimumFractionDigits:2, maximumFractionDigits:2});
+const dmy = s => { const d = new Date(String(s||"") + "T00:00:00"); return isNaN(d) ? "" : d.toLocaleDateString("en-AU", {day:"numeric", month:"long", year:"numeric"}); };
+const t = (new URLSearchParams(location.search).get("t") || "").trim();
+const doneKey = "msjq_" + t;
+let stored = ""; try { stored = localStorage.getItem(doneKey) || ""; } catch(e){}
+const msg = (icon, text) => { app.innerHTML = `<div class="card center"><div class="big2">${icon}</div><div class="sub">${text}</div></div>`; };
+
+async function main(){
+  if(!/^[A-Za-z0-9]{12,64}$/.test(t)) return msg("🔗", "This quote link isn't valid. Please use the link from our text message.");
+  let fs, db, q;
+  try {
+    const [{initializeApp}, lite] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js")]);
+    fs = lite; db = fs.getFirestore(initializeApp(CONFIG));
+  } catch(e){ return msg("📶", "We couldn't load your quote. Please check your connection and try again."); }
+  try { const snap = await fs.getDoc(fs.doc(db, "quoteTokens", t)); if(!snap.exists()) return msg("🔗", "This quote is no longer available. Please call us on 0410 676 909."); q = snap.data(); }
+  catch(e){ return msg("📶", "We couldn't load your quote. Please try again in a moment."); }
+
+  const today = new Date().toISOString().slice(0,10);
+  const expired = q.validUntilStr && q.validUntilStr < today;
+  const per = q.freq ? " per visit" : "";
+  const items = Array.isArray(q.items) ? q.items : [], scope = Array.isArray(q.scope) ? q.scope : [];
+  app.innerHTML = `
+    <div class="card">
+      <div class="row"><div class="grow"><h2>Hi ${esc(q.firstName || "there")},</h2><div class="sub">Here's your quote from MSJ Spotless Solution.</div></div><span class="badge">${esc(q.no || "")}</span></div>
+      <div style="margin-top:12px"><b>${esc(q.service || "Cleaning")}</b>${q.freq ? ` · ${esc(q.freq)}` : ""}</div>
+      ${q.address ? `<div class="sub">${esc(q.address)}</div>` : ""}
+      <div class="sub">Quoted ${esc(dmy(q.date))} · Valid until ${esc(dmy(q.validUntilStr))}</div>
+    </div>
+    <div class="card">
+      ${items.map(i => `<div class="item row"><div class="grow">${esc(i.d)}${Number(i.qty) !== 1 ? ` <span class="sub">× ${esc(i.qty)}</span>` : ""}</div><div class="amt">${esc(money(Number(i.qty) * Number(i.unit)))}</div></div>`).join("")}
+      <div class="tot" style="margin-top:8px">
+        <div class="row"><span class="grow">Subtotal (excl. GST)</span><span class="amt">${esc(money(q.ex))}</span></div>
+        <div class="row"><span class="grow">GST (10%)</span><span class="amt">${esc(money(q.gst))}</span></div>
+        <div class="row big"><span class="grow">Total inc GST${esc(per)}</span><span class="amt">${esc(money(q.total))}</span></div>
+      </div>
+    </div>
+    ${scope.length ? `<div class="card"><h3>What's included</h3><ul>${scope.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
+    ${q.notes ? `<div class="card"><h3>Notes</h3><div style="white-space:pre-line">${esc(q.notes)}</div></div>` : ""}
+    <div class="card terms">Fully insured with $10 million public liability and workers compensation. All prices in AUD, GST included in the total. Payment details are provided on your tax invoice.</div>
+    <div class="card" id="act">
+      ${stored ? `<div class="center"><div class="big2">🙏</div><div class="sub">Thanks — we've already received your response to this quote.</div></div>`
+      : expired ? `<div class="center"><div class="big2">⌛</div><div class="sub">This quote expired on ${esc(dmy(q.validUntilStr))}. Please call or text us on <b>0410 676 909</b> and we'll send you an updated quote.</div></div>`
+      : `<h3>Happy to go ahead?</h3>
+        <label for="nm">Your name</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Full name">
+        <label for="cm">Anything we should know? (optional)</label><textarea id="cm" maxlength="1000" placeholder="e.g. preferred dates, access, parking"></textarea>
+        <button class="btn" id="acc">✅ Accept quote</button>
+        <button class="btn g" id="dec">Not right now</button>
+        <div class="err" id="err"></div>
+        <div class="sub" style="margin-top:6px">After you accept, we'll contact you to confirm a date and time.</div>`}
+    </div>`;
+  if(stored || expired) return;
+  const send = async (decision) => {
+    const name = document.getElementById("nm").value.trim().slice(0,80), comment = document.getElementById("cm").value.trim().slice(0,1000);
+    const err = document.getElementById("err");
+    if(decision === "accept" && name.length < 2){ err.textContent = "Please enter your name to accept."; document.getElementById("nm").focus(); return; }
+    if(decision === "decline" && !confirm("Let us know you're not going ahead with this quote?")) return;
+    ["acc","dec"].forEach(id => document.getElementById(id).disabled = true); err.textContent = "";
+    try {
+      await fs.setDoc(fs.doc(db, "quoteResponses", t), {decision, name, comment, createdAt: fs.serverTimestamp()});
+      try { localStorage.setItem(doneKey, decision); } catch(_){}
+      document.getElementById("act").innerHTML = decision === "accept"
+        ? `<div class="center"><div class="big2">🎉</div><h3>Thank you, ${esc(name.split(" ")[0])}!</h3><div class="sub">Your quote is accepted. We'll be in touch shortly to book your clean. Any questions, call or text 0410 676 909.</div></div>`
+        : `<div class="center"><div class="big2">🙏</div><div class="sub">Thanks for letting us know. If anything changes, just call or text us on 0410 676 909.</div></div>`;
+    } catch(e){
+      if(e && e.code === "permission-denied"){ document.getElementById("act").innerHTML = `<div class="center"><div class="big2">🙏</div><div class="sub">We've already received a response to this quote, or it has expired. Please call or text 0410 676 909 if you need help.</div></div>`; return; }
+      ["acc","dec"].forEach(id => document.getElementById(id).disabled = false);
+      err.textContent = "Couldn't send — please check your connection and try again.";
+    }
+  };
+  document.getElementById("acc").addEventListener("click", () => send("accept"));
+  document.getElementById("dec").addEventListener("click", () => send("decline"));
+}
+main();
+}
+</script>
+</body>
+</html>
