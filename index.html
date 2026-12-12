@@ -39,8 +39,11 @@ nav .dot{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);co
 .tag{font-size:12px;padding:2px 8px;border-radius:9px;background:#eef1f6;color:var(--sub);white-space:nowrap}
 .tag.ok{background:#e2f5ea;color:var(--ok)}.tag.red{background:#fde7e7;color:var(--red)}.tag.teal{background:#e0f5f3;color:#0c7a72}.tag.quote{background:#fde8c8;color:#9a4a00;font-weight:600}
 .card.quote{border-left:5px solid #f59e0b;background:#fffaf1}
-.qhead,.qrow{display:grid;grid-template-columns:minmax(0,1fr) 52px 78px 40px;gap:6px;align-items:center}
-.qhead{font-size:11px;color:var(--sub);margin:4px 0 2px}.qrow{margin-bottom:6px}.qrow input{margin:0;padding:10px 8px}.qrow .btn{padding:8px 0;min-width:0}
+.qitem{border:1px solid var(--line,#e3e7ee);border-radius:12px;padding:8px;margin-bottom:8px;background:#fff}
+.qitem input{margin:0;padding:10px 8px}.qitem .btn{padding:8px 0;min-width:0}
+.qdl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.qamt{font-size:13px;color:var(--sub);white-space:nowrap}
+.qline{display:grid;grid-template-columns:48px 54px 48px minmax(0,1fr) 40px;gap:6px;align-items:center;margin-top:6px}
+.qline .qpm{font-size:22px;font-weight:700;padding:6px 0;touch-action:manipulation;user-select:none;-webkit-user-select:none}.qline input{text-align:center}.qline .qu{text-align:left}
 .qchips{display:flex;flex-wrap:wrap;gap:6px}.qchips .btn{font-size:13px;padding:7px 10px}
 .qtot{margin-top:12px;padding:10px 12px;border-radius:12px;background:#f3f6fb}.qtot .row{padding:2px 0}.qtot .big{font-size:17px;color:var(--navy);border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
 .addons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
@@ -641,7 +644,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.19</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.26</div>`;
 }
 
 
@@ -794,7 +797,8 @@ function jobForm(j = {}){
   openSheet(`${sheetHead(isNew?"新增工作":"編輯工作")}
   <form id="f" onsubmit="return false">
     <label>客戶 *</label>
-    <select name="clientId" data-change="pickClient"><option value="">— 選擇客戶 —</option>${S.clients.map(c=>opt(c.id,c.name,j.clientId)).join("")}</select>
+    ${S.clients.length > 6 ? `<input name="jFind" data-input="qFind" data-pick="pickClient" placeholder="🔍 打名字或電話找客戶" autocomplete="off">` : ""}
+    <select name="clientId" data-change="pickClient"><option value="">— 選擇客戶 —</option>${qSortedClients().map(c=>opt(c.id,qClientLabel(c),j.clientId)).join("")}</select>
     <div class="two"><div><label>日期 *</label><input name="date" type="date" value="${esc(j.date||S.date)}"></div>
       <div><label>時間</label><input name="time" type="time" value="${esc(j.time||"09:00")}"></div></div>
     ${(() => { const d = Number(j.duration)||0, hh = Math.floor(d), mm = Math.round((d-hh)*60);
@@ -1067,7 +1071,8 @@ const Q_CARPET = [
   {k:"carpet", d:"Carpet steam clean - hallway + staircase", u:80, zh:"地毯 走廊＋樓梯 $80"}];
 const Q_EXTRA = {
   oven:{k:"oven", d:"Oven clean", u:60, zh:"烤箱 $60"}, fridge:{k:"fridge", d:"Fridge clean (inside)", u:0, zh:"冰箱（自填）"},
-  win:{k:"window", d:"Windows (each)", u:10, zh:"窗戶 $10/個"}, slide:{k:"window", d:"Sliding windows (each)", u:20, zh:"推拉窗 $20/個"},
+  win:{k:"window", d:"Windows (each)", u:10, zh:"窗戶 $10/個"}, slide:{k:"window", d:"Sliding windows + tracks (per panel)", u:20, zh:"推拉窗＋軌道 $20/片"},
+  floor:{k:"window", d:"Floor-to-ceiling windows / glass doors (per panel)", u:20, zh:"落地窗 $20/片"},
   blinds:{d:"Venetian blinds (per set)", u:30, zh:"Venetian 百葉簾 $30/組"}, shutters:{d:"Shutters (per set)", u:20, zh:"Shutter 百葉窗 $20/組"},
   balcony:{k:"balcony", d:"Balcony clean", u:0, zh:"陽台 Balcony（自填）"}, mould:{d:"Mould removal", u:60, zh:"除霉 $60"},
   wallwash:{k:"walls", d:"Wall perimeter wash", u:0, zh:"牆邊清洗（自填）"}, brush:{k:"walls", d:"Brush wall", u:0, zh:"刷牆（自填）"}};
@@ -1079,7 +1084,9 @@ const Q_HOME_ADDONS = [
   {k:"fridge", d:"Fridge clean", u:50, zh:"冰箱 $50"},
   {d:"Inside cupboards (1-3 bed, must be empty)", u:50, zh:"櫃子內部 1-3房 $50"},
   {d:"Inside cupboards (4-6 bed, must be empty)", u:110, zh:"櫃子內部 4-6房 $110"},
+  {k:"window", d:"Windows (each)", u:10, zh:"窗戶 $10/個"},
   {k:"window", d:"Sliding windows + tracks (per panel)", u:20, zh:"推拉窗＋軌道 $20/片"},
+  {k:"window", d:"Floor-to-ceiling windows / glass doors (per panel)", u:20, zh:"落地窗 $20/片"},
   {d:"Shutters (per set)", u:10, zh:"Shutter 百葉窗 $10/組"},
   {d:"Venetian blinds (per blind)", u:20, zh:"Venetian 百葉簾 $20/個"},
   {d:"Patio", u:25, zh:"Patio $25"},
@@ -1093,9 +1100,9 @@ const Q_HOME_ADDONS = [
 const Q_PRESETS = {
   home: [{base:1, d:"Home cleaning", u:0, zh:"居家清潔（基本）"}, ...Q_HOME_ADDONS, ...Q_CARPET],
   first: [{base:1, d:"First-time clean", u:0, zh:"第一次清潔（基本）"}, ...Q_HOME_ADDONS, ...Q_CARPET],
-  oneoff: [{base:1, d:"One-off clean", u:0, zh:"一次性清潔（基本）"}, ...qX("mould","win","slide","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
-  deep: [{base:1, d:"Deep clean", u:0, zh:"深層清潔（基本）"}, ...qX("oven","fridge","win","slide","blinds","shutters","balcony","mould","wallwash"), ...Q_CARPET],
-  eol: [{base:1, d:"End of lease clean", u:0, zh:"退租清潔（基本）"}, ...qX("mould","win","slide","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
+  oneoff: [{base:1, d:"One-off clean", u:0, zh:"一次性清潔（基本）"}, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
+  deep: [{base:1, d:"Deep clean", u:0, zh:"深層清潔（基本）"}, ...qX("oven","fridge","win","slide","floor","blinds","shutters","balcony","mould","wallwash"), ...Q_CARPET],
+  eol: [{base:1, d:"End of lease clean", u:0, zh:"退租清潔（基本）"}, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
   commercial: [{base:1, d:"Commercial cleaning - per visit", u:0, zh:"商業清潔（每次）"}, {d:"Consumables supply", u:0, zh:"耗材（自填）"}, ...Q_CARPET],
   strata: [{base:1, d:"Strata common area cleaning - per visit", u:0, zh:"公共區域（每次）"}, {k:"walls", d:"Wall stain removal", u:0, zh:"牆面污漬（自填）"}, ...Q_CARPET],
   carpet: [...Q_CARPET, {k:"carpet", d:"Rug clean (quoted from photo)", u:0, zh:"小地毯（看照片報價）"}]
@@ -1119,6 +1126,10 @@ const qRegRows = q => { const r = q.reg || {}, rc = Math.round(Number(r.rate||0)
     return {k, en, zh, pct, ex: exC/100, gst: gC/100, price: (exC + gC)/100}; })}; };
 const qRegHtml = q => { if(!(Number(q.reg?.rate) > 0)) return `<div class="small">填「每次標準價」後，這裡會算出各頻率的含稅價。</div>`;
   const {base, inc, rows} = qRegRows(q); return `<div class="small">標準價：<b>${esc(moneyD(base))} + GST</b>（含稅 ${esc(moneyD(inc))}）／次</div>` + rows.map(x => `<div class="row"><span class="grow">${esc(x.zh)}（${esc(x.pct)}% off）</span><span>${esc(moneyD(x.ex))} + GST = <b>${esc(moneyD(x.price))}</b></span></div>`).join(""); };
+const qSortedClients = () => S.clients.slice().sort((a,b) => (isQuoteClient(b)?1:0)-(isQuoteClient(a)?1:0) || String(a.name).localeCompare(String(b.name)));
+const qClientLabel = c => (isQuoteClient(c)?"💬 ":"") + (c.name||"") + (c.phone ? " · " + c.phone : "");
+const qChipsHtml = d => (Q_PRESETS[d.type]||[]).map((p,i) => { const n = p.base ? 0 : (d.items||[]).filter(x => !x.base && x.d === p.d).reduce((a,x) => a + (Number(x.qty)||0), 0);
+  return `<button class="btn${n ? " pri" : ""}" data-a="qAddPreset" data-id="${i}">${esc(p.zh)}${n ? ` <b>×${esc(n)}</b>` : ""}</button>`; }).join("");
 const DEFAULT_SMS_QUOTE = "Hi {name}, thank you for considering MSJ Spotless Solution. Your quote {quoteno} for {service} is {total} inc GST. You can view and accept it here: {link}\nAny questions, just reply here. Thanks!";
 const qNo = q => q.no ? "Q" + q.no : "（未編號）";
 const qSum = q => { const ex = r2((q.items||[]).reduce((a,i) => a + (Number(i.qty)||0)*(Number(i.unit)||0), 0)); const gst = r2(ex*0.1); return {ex, gst, total: r2(ex+gst)}; };
@@ -1164,27 +1175,34 @@ function qNewDraft(clientId){
 }
 function quoteForm(q){
   S.qDraft = JSON.parse(JSON.stringify(q));
-  const d = S.qDraft, sorted = S.clients.slice().sort((a,b) => (isQuoteClient(b)?1:0)-(isQuoteClient(a)?1:0) || String(a.name).localeCompare(String(b.name)));
+  const d = S.qDraft;
+  { const c0 = d.clientId && S.clients.find(x => x.id===d.clientId);   // 選了客戶：自動帶入資料
+    if(c0 && !d.nName){ d.nName = c0.name||""; d.nPhone = c0.phone||""; d.nEmail = c0.email||""; d.nAddr = c0.address||""; } }
+  const sorted = qSortedClients();
   const {ex, gst, total} = qSum(d);
   openSheet(`${sheetHead(d.id ? "編輯報價 " + esc(qNo(d)) : "📝 新報價")}<form id="f" onsubmit="return false">
     ${d.status==="sent"||d.status==="accepted"?`<div class="note">這張報價已經傳給客戶。修改後記得重新傳送，客戶的連結會顯示新內容。</div>`:""}
-    <label>客戶</label><select name="clientId" data-change="qClient">${opt("", "＋ 新客戶（在下面填）", d.clientId)}${sorted.map(c => opt(c.id, (isQuoteClient(c)?"💬 ":"") + c.name, d.clientId)).join("")}</select>
-    <div id="qNew" style="display:${d.clientId?"none":"block"}">
+    <label>客戶</label>
+    ${sorted.length > 6 ? `<input name="qFind" data-input="qFind" placeholder="🔍 打名字或電話找客戶" autocomplete="off">` : ""}
+    <select name="clientId" data-change="qClient">${opt("", "＋ 新客戶（在下面填）", d.clientId)}${sorted.map(c => opt(c.id, qClientLabel(c), d.clientId)).join("")}</select>
+    <div id="qNew">
       <label>客戶姓名 / 公司 *</label><input name="nName" value="${esc(d.nName||"")}">
       <div class="two"><div><label>電話</label><input name="nPhone" type="tel" value="${esc(d.nPhone||"")}"></div><div><label>Email（選填）</label><input name="nEmail" type="email" value="${esc(d.nEmail||"")}"></div></div>
       <label>地址</label><input name="nAddr" value="${esc(d.nAddr||"")}">
-      <div class="small">會自動建立成「💬 報價中」客戶。</div>
+      <div class="small" id="qNewHint">${d.clientId ? "✅ 已自動帶入客戶資料。在這裡修改，會一起更新客戶資料。" : "會自動建立成「💬 報價中」客戶，下次就不用再填。"}</div>
     </div>
     <label>服務類型</label><select name="type" data-change="qType">${Q_TYPES.map(t => opt(t[0], t[2] + " · " + t[1], d.type)).join("")}</select>
     <div class="two"><div><label>頻率</label><select name="freq">${Q_FREQ.map(x => opt(x[0], x[2], d.freq||"")).join("")}</select></div>
       <div><label>有效天數</label><input name="validDays" type="number" inputmode="numeric" min="1" max="180" value="${esc(d.validDays||30)}"></div></div>
     ${["eol","home","first","deep","oneoff"].includes(d.type)?`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label>房間數</label><input name="bed" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bed||"")}"></div><div><label>浴室數</label><input name="bath" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bath||"")}"></div><div><label>客廳數</label><input name="living" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.living||"")}"></div></div>`:""}
     <label>項目（金額都是未稅，GST 自動加 10%）</label>
-    <div class="qhead"><span>項目說明（英文，會印在報價單）</span><span>數量</span><span>單價 $</span><span></span></div>
-    <div id="qItems">${(d.items||[]).map((it,i) => `<div class="qrow"><input name="d_${i}" maxlength="120" value="${esc(it.d||"")}"><input name="q_${i}" type="number" inputmode="decimal" step="1" value="${esc(it.qty??1)}" data-input="qCalc"><input name="u_${i}" type="number" inputmode="decimal" step="0.01" value="${esc(it.unit??"")}" data-input="qCalc" placeholder="0"><button class="btn ghost" data-a="qDelRow" data-id="${i}">✕</button></div>`).join("")}</div>
+    <div class="small" style="margin-bottom:4px">每一行：英文說明 ／ − 數量 ＋ ／ 單價 $。到現場一邊看一邊按 ＋，數完就好，不怕數錯。</div>
+    <div id="qItems">${(d.items||[]).map((it,i) => `<div class="qitem">
+      <div class="qdl"><input name="d_${i}" maxlength="120" value="${esc(it.d||"")}" placeholder="Description (English)"><span class="qamt" id="qa_${i}">${esc(moneyD((Number(it.qty)||0)*(Number(it.unit)||0)))}</span></div>
+      <div class="qline"><button class="btn qpm" data-a="qStep" data-id="${i}" data-v="-1" aria-label="減 1">−</button><input name="q_${i}" type="number" inputmode="decimal" step="1" min="0" value="${esc(it.qty??1)}" data-input="qCalc" aria-label="數量"><button class="btn qpm pri" data-a="qStep" data-id="${i}" data-v="1" aria-label="加 1">＋</button><input class="qu" name="u_${i}" type="number" inputmode="decimal" step="0.01" value="${esc(it.unit??"")}" data-input="qCalc" placeholder="單價 $" aria-label="單價"><button class="btn ghost" data-a="qDelRow" data-id="${i}" aria-label="刪除">✕</button></div></div>`).join("")}</div>
     <button class="btn" data-a="qAddRow" style="margin-top:6px">＋ 自訂項目</button>
-    <div class="small" style="margin:10px 0 4px">快速加入（點一下加一行，價格可以改）：</div>
-    <div class="qchips">${(Q_PRESETS[d.type]||[]).map((p,i) => `<button class="btn" data-a="qAddPreset" data-id="${i}">${esc(p.zh)}</button>`).join("")}</div>
+    <div class="small" style="margin:10px 0 4px">快速加入（點一下加 1，再點一次數量 +1，例如推拉窗點 6 下＝6 片；價格可以改）：</div>
+    <div class="qchips">${qChipsHtml(d)}</div>
     <div class="qtot" id="qTot">${qTotHtml(ex, gst, total, d.freq)}</div>
     ${["home","first"].includes(d.type)?`<div class="card" style="margin-top:12px;padding:10px">
       <label class="addon" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="regOn" ${d.reg?.on?"checked":""} data-change="qRegToggle"><span><b>🔁 附上定期清潔選項</b>（Regular clean – your choices）</span></label>
@@ -1230,7 +1248,7 @@ function quoteView(id){
 async function qPublish(q){
   // 公開版只放客戶看得到的內容（報價單本來就會給客戶）
   const t = q.token || newToken(), {ex, gst, total} = qSum(q);
-  const pub = {no: qNo(q), firstName: qFirst(q.clientName), address: String(q.address||"").slice(0,160), service: qType(q.type)[1], freq: q.freq ? qFreq(q.freq)[1] : "",
+  const pub = {no: qNo(q), firstName: qFirst(q.clientName), fullName: String(q.clientName||"").slice(0,80), address: String(q.address||"").slice(0,160), service: qType(q.type)[1], freq: q.freq ? qFreq(q.freq)[1] : "",
     items: (q.items||[]).filter(i => Number(i.qty) && Number(i.unit)).slice(0,30).map(i => ({d: String(i.d||"").slice(0,120), qty: Number(i.qty), unit: Number(i.unit)})),
     ex, gst, total, scope: String(q.scope||"").split("\n").map(s => s.trim()).filter(Boolean).slice(0,15).map(s => s.slice(0,160)), notes: String(q.notes||"").slice(0,600),
     ...(qRegOk(q) ? {reg: {desc: String(q.reg.desc||"").slice(0,120), inc: qRegRows(q).inc, base: qRegRows(q).base, rows: qRegRows(q).rows.map(x => ({f: x.en, pct: x.pct, ex: x.ex, gst: x.gst, price: x.price}))}} : {}),
@@ -1734,13 +1752,17 @@ const A = {
     const {id:_, no, token, status, response, respId, respondedAt, sentAt, scheduledAt, date, validUntil, createdAt, updatedAt, updatedBy, createdBy, ...rest} = q; quoteForm({...rest}); },
   qAddRow: () => { const d = qRead(), sc = $("#sheet").scrollTop; d.items.push({d:"", qty:1, unit:""}); quoteForm(d); $("#sheet").scrollTop = sc; },
   qDelRow: id => { const d = qRead(), sc = $("#sheet").scrollTop; d.items.splice(Number(id), 1); quoteForm(d); $("#sheet").scrollTop = sc; },
+  qStep: (id, el) => { const f = $("#f"), inp = f && f.elements["q_" + id]; if(!inp) return;
+    inp.value = Math.max(0, (Number(inp.value) || 0) + (Number(el.dataset.v) || 0)); inp.dispatchEvent(new Event("input", {bubbles:true})); },
   qAddPreset: id => { const d = qRead(), sc = $("#sheet").scrollTop, p = (Q_PRESETS[d.type]||[])[Number(id)]; if(!p) return;
     if(p.base){ const b = d.items.find(i => i.base); if(b){ b.d = p.d; } else d.items.unshift({base:1, d:p.d, qty:1, unit:""}); }
-    else d.items.push({...(p.k?{k:p.k}:{}), d:p.d, qty:1, unit: p.u || ""});
+    else { const ex = d.items.find(i => !i.base && i.d === p.d);   // 已經有這一行：數量 +1（窗戶片數、百葉組數一直疊加）
+      if(ex) ex.qty = (Number(ex.qty) || 0) + 1; else d.items.push({...(p.k?{k:p.k}:{}), d:p.d, qty:1, unit: p.u || ""}); }
     quoteForm(d); $("#sheet").scrollTop = sc; },
   saveQuote: async () => { const d = qRead();
     let clientId = d.clientId, c = S.clients.find(x => x.id===clientId);
-    if(!c){ clientId = ""; if(!String(d.nName||"").trim()) return toast("請填客戶姓名"); }
+    if(!String(d.nName||"").trim()) return toast("請填客戶姓名");
+    if(!c) clientId = "";
     const items = (d.items||[]).map(i => ({...(i.k?{k:i.k}:{}), ...(i.base?{base:1}:{}), d: String(i.d||"").trim().slice(0,120), qty: Math.max(0, Number(i.qty)||0), unit: Math.max(0, r2(Number(i.unit)||0))})).filter(i => i.d).slice(0,30);
     if(!items.some(i => i.qty && i.unit)) return toast("至少要有一個項目填好數量和單價");
     if(d.reg?.on && ["home","first"].includes(d.type) && !(Number(d.reg.rate) > 0)) return toast("請填定期清潔的「每次標準價」，或取消勾選定期清潔選項");
@@ -1752,6 +1774,9 @@ const A = {
       if(!c){ const nc = {name: d.nName.trim().slice(0,80), phone: String(d.nPhone||"").trim().slice(0,30), email: String(d.nEmail||"").trim().slice(0,80), address: String(d.nAddr||"").trim().slice(0,160),
           serviceType: qType(d.type)[3], recurring:false, freqDays:0, notes:"", accessInfo:"", source:"", referredBy:"", addons:[], status:"quote"};
         const ref = await api.add("clients", nc); clientId = ref.id; c = {id: ref.id, ...nc}; }
+      else { const ch = {}, nv = {name: d.nName.trim().slice(0,80), phone: String(d.nPhone||"").trim().slice(0,30), email: String(d.nEmail||"").trim().slice(0,80), address: String(d.nAddr||"").trim().slice(0,160)};
+        Object.entries(nv).forEach(([k, v]) => { if(v !== (c[k]||"")) ch[k] = v; });
+        if(Object.keys(ch).length){ await api.update("clients", c.id, ch); c = {...c, ...ch}; } }
       const base = {clientId, clientName: c.name||"", phone: c.phone||"", address: c.address||"", email: c.email||"", type: qType(d.type)[0], freq: qFreq(d.freq)[0], validDays: vd,
         bed: String(d.bed||"").slice(0,3), bath: String(d.bath||"").slice(0,3), living: String(d.living||"").slice(0,3), items,
         reg: ["home","first"].includes(qType(d.type)[0]) && d.reg?.on && Number(d.reg.rate) > 0 ? {on:true, desc: String(d.reg.desc||"").trim().slice(0,120), rate: Math.max(0, r2(Number(d.reg.rate)||0)),
@@ -1839,7 +1864,9 @@ const A = {
 
 const CHANGE = {
   qRegToggle: el => { const b = $("#qRegBox"); if(b) b.style.display = el.checked ? "block" : "none"; },
-  qClient: el => { const n = $("#qNew"); if(n) n.style.display = el.value ? "none" : "block"; },
+  qClient: el => { const f = $("#f"), c = S.clients.find(x => x.id===el.value), h = $("#qNewHint"); if(!f) return;
+    [["nName","name"],["nPhone","phone"],["nEmail","email"],["nAddr","address"]].forEach(([k, ck]) => { if(f.elements[k]) f.elements[k].value = c ? (c[ck]||"") : ""; });
+    if(h) h.textContent = c ? "✅ 已自動帶入客戶資料。在這裡修改，會一起更新客戶資料。" : "會自動建立成「💬 報價中」客戶，下次就不用再填。"; },
   qType: () => { const old = S.qDraft?.type, d = qRead(); if(old===d.type) return;
     if(!String(d.scope||"").trim() || d.scope===Q_SCOPE[old]) d.scope = Q_SCOPE[d.type] || "";
     d.items.forEach(i => { if(i.base && (!i.d || i.d===qType(old)[1] || (Q_PRESETS[old]||[]).some(p => p.base && p.d===i.d))) i.d = qType(d.type)[1]; });
@@ -1881,7 +1908,18 @@ function syncSmsLink(){ const a = $("#smsLink"); if(!a) return; const j = S.jobs
 document.addEventListener("input", e => {
   if(e.target.dataset.input==="smsMsg") return syncSmsLink();
   if(e.target.dataset.input==="invCalc") return CHANGE.invCalc();
-  if(e.target.dataset.input==="qCalc"){ const d = qRead(), t = qSum(d), el = $("#qTot"); if(el) el.innerHTML = qTotHtml(t.ex, t.gst, t.total, d.freq); const rg = $("#qReg"); if(rg) rg.innerHTML = qRegHtml(d); return; }
+  if(e.target.dataset.input==="qFind"){ const v = e.target.value.trim().toLowerCase(), sel = $("#f select[name=clientId]"); if(!sel) return;
+    // iPhone 不支援隱藏 <option>，所以直接重建選單，只留符合的客戶
+    const digits = v.replace(/\D/g, ""), cur = sel.value;
+    const hit = qSortedClients().filter(c => !v || String(c.name||"").toLowerCase().includes(v) || (digits.length >= 3 && String(c.phone||"").replace(/\D/g,"").includes(digits)) || String(c.address||"").toLowerCase().includes(v));
+    const isJob = e.target.dataset.pick === "pickClient", pick = () => isJob ? CHANGE.pickClient() : CHANGE.qClient(sel);
+    sel.innerHTML = opt("", isJob ? (v ? `— 找到 ${hit.length} 位 —` : "— 選擇客戶 —") : (v ? `＋ 新客戶（找到 ${hit.length} 位）` : "＋ 新客戶（在下面填）"), cur) + hit.map(c => opt(c.id, qClientLabel(c), cur)).join("");
+    if(v && hit.length === 1 && cur !== hit[0].id){ sel.value = hit[0].id; pick(); }
+    else if(cur && !hit.some(c => c.id===cur)) sel.insertAdjacentHTML("beforeend", opt(cur, qClientLabel(S.clients.find(x => x.id===cur)||{name:""}), cur));
+    return; }
+  if(e.target.dataset.input==="qCalc"){ const d = qRead(), t = qSum(d), el = $("#qTot");
+    (d.items||[]).forEach((it,i) => { const a = $("#qa_" + i); if(a) a.textContent = moneyD((Number(it.qty)||0)*(Number(it.unit)||0)); });
+    const ch = $(".qchips"); if(ch) ch.innerHTML = qChipsHtml(d); if(el) el.innerHTML = qTotHtml(t.ex, t.gst, t.total, d.freq); const rg = $("#qReg"); if(rg) rg.innerHTML = qRegHtml(d); return; }
   if(e.target.dataset.input==="qMsg"){ const a = $("#qSmsLink"); const q = a && (S.quotes||[]).find(x => x.id===a.dataset.id); if(q) a.href = smsHref(q.phone, fval("msg")); return; }
   if(e.target.dataset.input==="q"){
     S.q = e.target.value; const pos = e.target.selectionStart; render();
