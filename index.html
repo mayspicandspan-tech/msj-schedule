@@ -644,7 +644,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.31</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.36</div>`;
 }
 
 
@@ -1093,7 +1093,6 @@ const Q_HOME_ADDONS = [
   {k:"balcony", d:"Balcony clean", u:0, zh:"陽台 Balcony（自填）"},
   {d:"Garage sweep & remove cobwebs", u:25, zh:"車庫掃地＋蜘蛛網 $25"},
   {d:"Study / office / multipurpose room (per room)", u:15, zh:"書房／辦公室／多用途房 $15/間"},
-  {d:"Separate toilet", u:10, zh:"獨立廁所 $10"},
   {d:"Powder room", u:15, zh:"Powder room $15"},
   {d:"Indoor glass handrail (per panel)", u:20, zh:"室內玻璃扶手 $20/片"},
   {d:"Mould removal", u:60, zh:"除霉 $60"}];
@@ -1102,7 +1101,8 @@ const Q_PRESETS = {
   first: [{base:1, d:"First-time clean", u:0, zh:"第一次清潔（基本）"}, ...Q_HOME_ADDONS, ...Q_CARPET],
   oneoff: [{base:1, d:"One-off clean", u:0, zh:"一次性清潔（基本）"}, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
   deep: [{base:1, d:"Deep clean", u:0, zh:"深層清潔（基本）"}, ...qX("oven","fridge","win","slide","floor","blinds","shutters","balcony","mould","wallwash"), ...Q_CARPET],
-  eol: [{base:1, d:"End of lease clean", u:0, zh:"退租清潔（基本）"}, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
+  eol: [{base:1, d:"End of lease clean", u:0, zh:"退租清潔（基本）"},
+    {m:1, d:"Living area", u:30, zh:"客廳 Living $30"}, {m:1, d:"Dining area", u:30, zh:"餐廳 Dining $30"}, {m:1, d:"Living & dining area (apartment)", u:35, zh:"公寓客餐廳 $35"}, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
   commercial: [{base:1, d:"Commercial cleaning - per visit", u:0, zh:"商業清潔（每次）"}, {d:"Consumables supply", u:0, zh:"耗材（自填）"}, ...Q_CARPET],
   strata: [{base:1, d:"Strata common area cleaning - per visit", u:0, zh:"公共區域（每次）"}, {k:"walls", d:"Wall stain removal", u:0, zh:"牆面污漬（自填）"}, ...Q_CARPET],
   carpet: [...Q_CARPET, {k:"carpet", d:"Rug clean (quoted from photo)", u:0, zh:"小地毯（看照片報價）"}]
@@ -1142,9 +1142,16 @@ const qDiscLine = q => { if(!qFlyerOn(q)) return null; const b = (q.items||[]).f
   return {d: "Flyer discount " + qFlyerPct(q) + "% off (" + moneyD(amtC/100) + " x " + f.toFixed(2) + " = " + moneyD((amtC - discC)/100) + ")", qty: 1, unit: -discC/100, disc: true}; };
 // 主項目自動加上房型，例如 First-time clean - 2 bed / 2 bath / 1 living
 const qRooms = q => [q.bed ? q.bed + " bed" : "", q.bath ? q.bath + " bath" : "", q.living ? q.living + " living & dining" : ""].filter(Boolean).join(" / ");
-const qLines = q => { const rm = qRooms(q), dl = qDiscLine(q);
-  return (q.items||[]).filter(i => Number(i.qty) && Number(i.unit)).map(i => { if(!i.base) return i;
+const qMergedLiving = q => { const all = (q.items||[]).filter(i => Number(i.qty) && Number(i.unit)); if(!all.some(i => i.base)) return 0;
+  return all.filter(i => i.m && !i.base).reduce((a,i) => a + (/dining area$/i.test(i.d) && !/living/i.test(i.d) ? 0 : (Number(i.qty)||0)), 0); };
+const qLines = q => { const dl = qDiscLine(q), all = (q.items||[]).filter(i => Number(i.qty) && Number(i.unit));
+  // 退租的客廳／餐廳（m）：自動併進主項目，報價單只顯示一行，例如「1 bed / 1 bath / 1 living & dining  $335」
+  const hasBase = all.some(i => i.base), mg = hasBase ? all.filter(i => i.m && !i.base) : [];
+  const mAmt = r2(mg.reduce((a,i) => a + (Number(i.qty)||0)*(Number(i.unit)||0), 0)), mCnt = mg.reduce((a,i) => a + (/dining area$/i.test(i.d) && !/living/i.test(i.d) ? 0 : (Number(i.qty)||0)), 0);
+  const rm = qRooms(!q.living && mCnt ? {...q, living: mCnt} : q);
+  return all.filter(i => !mg.includes(i)).map(i => { if(!i.base) return i;
     const r = {...i}; if(rm && !/\d\s*bed/i.test(String(i.d||""))) r.d = String(i.d||"") + " - " + rm;
+    if(mAmt){ r.unit = r2((Number(i.qty)||0)*(Number(i.unit)||0) + mAmt); r.qty = 1; }
     if(dl){ r.orig = r2((Number(i.qty)||0)*(Number(i.unit)||0)); r.amount = r2(r.orig + dl.unit); r.discPct = qFlyerPct(q); }   // 折扣直接顯示在主項目右邊
     return r; }); };
 const qAmt = i => i.amount != null ? Number(i.amount) : (Number(i.qty)||0)*(Number(i.unit)||0);
@@ -1211,13 +1218,13 @@ function quoteForm(q){
     <label>服務類型</label><select name="type" data-change="qType">${Q_TYPES.map(t => opt(t[0], t[2] + " · " + t[1], d.type)).join("")}</select>
     <div class="two"><div><label>頻率</label><select name="freq">${Q_FREQ.map(x => opt(x[0], x[2], d.freq||"")).join("")}</select></div>
       <div><label>有效天數</label><input name="validDays" type="number" inputmode="numeric" min="1" max="180" value="${esc(d.validDays||30)}"></div></div>
-    ${["eol","home","first","deep","oneoff"].includes(d.type)?`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label>房間數</label><input name="bed" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bed||"")}"></div><div><label>浴室數</label><input name="bath" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bath||"")}"></div><div><label>客餐廳數</label><input name="living" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.living||"")}"></div></div>`:""}
+    ${["eol","home","first","deep","oneoff"].includes(d.type)?`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label>房間數</label><input name="bed" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bed||"")}"></div><div><label>浴室數</label><input name="bath" type="number" inputmode="decimal" step="0.5" min="0" max="20" placeholder="獨立廁所=0.5" value="${esc(d.bath||"")}"></div><div><label>客餐廳數</label><input name="living" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.living||"")}"></div></div>`:""}
     ${Q_FLYER_TYPES.includes(d.type) ? `<div class="card" style="margin-top:12px;padding:10px;border-left:5px solid #16a34a">
       <label class="addon" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="flyerOn" ${d.flyer?.on?"checked":""} data-change="qFlyer"><span><b>📰 有收到 Flyer</b>（主項目打折，附加項目原價）</span></label>
       <div class="row" style="gap:8px;align-items:center;margin-top:6px"><span class="small grow">折扣 %</span><input name="flyerPct" type="number" inputmode="numeric" min="0" max="90" value="${esc(d.flyer?.pct ?? 20)}" data-input="qCalc" style="max-width:90px;margin:0"></div></div>` : ""}
     <label>項目（金額都是未稅，GST 自動加 10%）</label>
     <div class="small" style="margin-bottom:4px">每一行：英文說明 ／ − 數量 ＋ ／ 單價 $。到現場一邊看一邊按 ＋，數完就好，不怕數錯。</div>
-    <div id="qItems">${(d.items||[]).map((it,i) => `<div class="qitem">
+    <div id="qItems">${(d.items||[]).map((it,i) => `<div class="qitem"${it.base?' style="border-color:#0b2545"':""}>${it.base?`<div class="small" style="margin-bottom:4px"><b>⭐ 主項目</b>：整間清潔的價錢（數量是 1，Flyer 折扣只打這一行）</div>`:""}
       <div class="qdl"><input name="d_${i}" maxlength="120" value="${esc(it.d||"")}" placeholder="Description (English)"><span class="qamt" id="qa_${i}">${esc(moneyD((Number(it.qty)||0)*(Number(it.unit)||0)))}</span></div>
       <div class="qline"><button class="btn qpm" data-a="qStep" data-id="${i}" data-v="-1" aria-label="減 1">−</button><input name="q_${i}" type="number" inputmode="decimal" step="1" min="0" value="${esc(it.qty??1)}" data-input="qCalc" aria-label="數量"><button class="btn qpm pri" data-a="qStep" data-id="${i}" data-v="1" aria-label="加 1">＋</button><input class="qu" name="u_${i}" type="number" inputmode="decimal" step="0.01" value="${esc(it.unit??"")}" data-input="qCalc" placeholder="單價 $" aria-label="單價"><button class="btn ghost" data-a="qDelRow" data-id="${i}" aria-label="刪除">✕</button></div></div>`).join("")}</div>
     <button class="btn" data-a="qAddRow" style="margin-top:6px">＋ 自訂項目</button>
@@ -1330,7 +1337,8 @@ function buildQuotePdf(q){
   if(q.phone){ text(M, cy, q.phone, 9.5, {color:GREY}); cy += 13; }
   text(W/2+10, 140, qType(q.type)[1], 11, {bold:true});
   let sy = 154; text(W/2+10, sy, "Frequency: " + qFreq(q.freq)[1], 9.5); sy += 13;
-  if(q.bed || q.bath || q.living){ text(W/2+10, sy, [q.bed ? q.bed + " bedroom" + (Number(q.bed)>1?"s":"") : "", q.bath ? q.bath + " bathroom" + (Number(q.bath)>1?"s":"") : "", q.living ? q.living + " living & dining" : ""].filter(Boolean).join(", "), 9.5); sy += 13; }
+  const qLv = q.living || qMergedLiving(q);
+  if(q.bed || q.bath || qLv){ text(W/2+10, sy, [q.bed ? q.bed + " bedroom" + (Number(q.bed)>1?"s":"") : "", q.bath ? q.bath + " bathroom" + (Number(q.bath)>1?"s":"") : "", qLv ? qLv + " living & dining" : ""].filter(Boolean).join(", "), 9.5); sy += 13; }
   y = Math.max(cy, sy) + 18;
   // 表格
   const cw = [CW*0.58, CW*0.1, CW*0.16, CW*0.16]; const xs = [M]; cw.forEach(c => xs.push(xs[xs.length-1] + c));
@@ -1777,17 +1785,18 @@ const A = {
   qAddRow: () => { const d = qRead(), sc = $("#sheet").scrollTop; d.items.push({d:"", qty:1, unit:""}); quoteForm(d); $("#sheet").scrollTop = sc; },
   qDelRow: id => { const d = qRead(), sc = $("#sheet").scrollTop; d.items.splice(Number(id), 1); quoteForm(d); $("#sheet").scrollTop = sc; },
   qStep: (id, el) => { const f = $("#f"), inp = f && f.elements["q_" + id]; if(!inp) return;
-    inp.value = Math.max(0, (Number(inp.value) || 0) + (Number(el.dataset.v) || 0)); inp.dispatchEvent(new Event("input", {bubbles:true})); },
+    const isBase = !!(S.qDraft?.items||[])[Number(id)]?.base;   // 主項目最少 1，不會被按成 0
+    inp.value = Math.max(isBase ? 1 : 0, (Number(inp.value) || 0) + (Number(el.dataset.v) || 0)); inp.dispatchEvent(new Event("input", {bubbles:true})); },
   qAddPreset: id => { const d = qRead(), sc = $("#sheet").scrollTop, p = (Q_PRESETS[d.type]||[])[Number(id)]; if(!p) return;
     if(p.base){ const b = d.items.find(i => i.base); if(b){ b.d = p.d; } else d.items.unshift({base:1, d:p.d, qty:1, unit:""}); }
     else { const ex = d.items.find(i => !i.base && i.d === p.d);   // 已經有這一行：數量 +1（窗戶片數、百葉組數一直疊加）
-      if(ex) ex.qty = (Number(ex.qty) || 0) + 1; else d.items.push({...(p.k?{k:p.k}:{}), d:p.d, qty:1, unit: p.u || ""}); }
+      if(ex) ex.qty = (Number(ex.qty) || 0) + 1; else d.items.push({...(p.k?{k:p.k}:{}), ...(p.m?{m:1}:{}), d:p.d, qty:1, unit: p.u || ""}); }
     quoteForm(d); $("#sheet").scrollTop = sc; },
   saveQuote: async () => { const d = qRead();
     let clientId = d.clientId, c = S.clients.find(x => x.id===clientId);
     if(!String(d.nName||"").trim()) return toast("請填客戶姓名");
     if(!c) clientId = "";
-    const items = (d.items||[]).map(i => ({...(i.k?{k:i.k}:{}), ...(i.base?{base:1}:{}), d: String(i.d||"").trim().slice(0,120), qty: Math.max(0, Number(i.qty)||0), unit: Math.max(0, r2(Number(i.unit)||0))})).filter(i => i.d).slice(0,30);
+    const items = (d.items||[]).map(i => ({...(i.k?{k:i.k}:{}), ...(i.base?{base:1}:{}), ...(i.m && !i.base?{m:1}:{}), d: String(i.d||"").trim().slice(0,120), qty: Math.max(0, Number(i.qty)||0), unit: Math.max(0, r2(Number(i.unit)||0))})).filter(i => i.d).slice(0,30);
     if(!items.some(i => i.qty && i.unit)) return toast("至少要有一個項目填好數量和單價");
     if(d.reg?.on && ["home","first"].includes(d.type) && !(Number(d.reg.rate) > 0)) return toast("請填定期清潔的「每次標準價」，或取消勾選定期清潔選項");
     const blank = items.filter(i => !(i.qty && i.unit));
@@ -1802,7 +1811,7 @@ const A = {
         Object.entries(nv).forEach(([k, v]) => { if(v !== (c[k]||"")) ch[k] = v; });
         if(Object.keys(ch).length){ await api.update("clients", c.id, ch); c = {...c, ...ch}; } }
       const base = {clientId, clientName: c.name||"", phone: c.phone||"", address: c.address||"", email: c.email||"", type: qType(d.type)[0], freq: qFreq(d.freq)[0], validDays: vd,
-        bed: String(d.bed||"").slice(0,3), bath: String(d.bath||"").slice(0,3), living: String(d.living||"").slice(0,3), items,
+        bed: String(d.bed||"").slice(0,3), bath: (v => v > 0 ? String(Math.round(v*2)/2) : "")(Number(d.bath)), living: String(d.living||"").slice(0,3), items,
         flyer: Q_FLYER_TYPES.includes(qType(d.type)[0]) && d.flyer?.on ? {on: true, pct: qFlyerPct(d)} : null,
         reg: ["home","first"].includes(qType(d.type)[0]) && d.reg?.on && Number(d.reg.rate) > 0 ? {on:true, desc: String(d.reg.desc||"").trim().slice(0,120), rate: Math.max(0, r2(Number(d.reg.rate)||0)),
           pct: Object.fromEntries(Q_REG_FREQ.map(([k,,def]) => [k, Math.min(90, Math.max(0, Number(d.reg.pct?.[k] ?? def) || 0))]))} : null, scope: String(d.scope||"").slice(0,2000), notes: String(d.notes||"").slice(0,1000)};
