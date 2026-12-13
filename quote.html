@@ -53,7 +53,7 @@ const CONFIG = {
 };
 const app = document.getElementById("app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money = n => "$" + (Number(n)||0).toLocaleString("en-AU", {minimumFractionDigits:2, maximumFractionDigits:2});
+const money = n => (Number(n) < 0 ? "-$" : "$") + Math.abs(Number(n)||0).toLocaleString("en-AU", {minimumFractionDigits:2, maximumFractionDigits:2});
 const dmy = s => { const d = new Date(String(s||"") + "T00:00:00"); return isNaN(d) ? "" : d.toLocaleDateString("en-AU", {day:"numeric", month:"long", year:"numeric"}); };
 const t = (new URLSearchParams(location.search).get("t") || "").trim();
 const doneKey = "msjq_" + t;
@@ -85,7 +85,7 @@ async function main(){
       <div class="sub">Quoted ${esc(dmy(q.date))} · Valid until ${esc(dmy(q.validUntilStr))}</div>
     </div>
     <div class="card">
-      ${items.map(i => `<div class="item row"><div class="grow">${esc(i.d)}${Number(i.qty) !== 1 ? ` <span class="sub">× ${esc(i.qty)}</span>` : ""}</div><div class="amt">${esc(money(Number(i.qty) * Number(i.unit)))}</div></div>`).join("")}
+      ${items.map(i => `<div class="item row"><div class="grow">${esc(i.d)}${Number(i.qty) !== 1 ? ` <span class="sub">× ${esc(i.qty)}</span>` : ""}</div><div class="amt">${Number(i.discPct) ? `<s class="sub">${esc(money(i.orig))}</s><br>` : ""}${esc(money(i.amt != null ? Number(i.amt) : Number(i.qty) * Number(i.unit)))}${Number(i.discPct) ? `<div class="sub" style="color:#16a34a;font-weight:600">${esc(Number(i.discPct))}% discount</div>` : ""}</div></div>`).join("")}
       <div class="tot" style="margin-top:8px">
         <div class="sub" style="text-align:right;margin-bottom:4px">Prices exclude GST · GST added below</div>
         <div class="row"><span class="grow">Subtotal (excl. GST)</span><span class="amt">${esc(money(q.ex))}</span></div>
