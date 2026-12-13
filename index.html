@@ -644,7 +644,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.36</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.38</div>`;
 }
 
 
@@ -1096,13 +1096,15 @@ const Q_HOME_ADDONS = [
   {d:"Powder room", u:15, zh:"Powder room $15"},
   {d:"Indoor glass handrail (per panel)", u:20, zh:"室內玻璃扶手 $20/片"},
   {d:"Mould removal", u:60, zh:"除霉 $60"}];
+// 客廳／餐廳：報價單上不另外列，自動併進主項目（退租、第一次清潔）
+const Q_LIVING = [{m:1, d:"Living area", u:30, zh:"客廳 Living $30"}, {m:1, d:"Dining area", u:30, zh:"餐廳 Dining $30"}, {m:1, d:"Living & dining area (apartment)", u:35, zh:"公寓客餐廳 $35"}];
 const Q_PRESETS = {
   home: [{base:1, d:"Home cleaning", u:0, zh:"居家清潔（基本）"}, ...Q_HOME_ADDONS, ...Q_CARPET],
-  first: [{base:1, d:"First-time clean", u:0, zh:"第一次清潔（基本）"}, ...Q_HOME_ADDONS, ...Q_CARPET],
+  first: [{base:1, d:"First-time clean", u:0, zh:"第一次清潔（基本）"}, ...Q_LIVING, ...Q_HOME_ADDONS, ...Q_CARPET],
   oneoff: [{base:1, d:"One-off clean", u:0, zh:"一次性清潔（基本）"}, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
   deep: [{base:1, d:"Deep clean", u:0, zh:"深層清潔（基本）"}, ...qX("oven","fridge","win","slide","floor","blinds","shutters","balcony","mould","wallwash"), ...Q_CARPET],
   eol: [{base:1, d:"End of lease clean", u:0, zh:"退租清潔（基本）"},
-    {m:1, d:"Living area", u:30, zh:"客廳 Living $30"}, {m:1, d:"Dining area", u:30, zh:"餐廳 Dining $30"}, {m:1, d:"Living & dining area (apartment)", u:35, zh:"公寓客餐廳 $35"}, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
+    ...Q_LIVING, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
   commercial: [{base:1, d:"Commercial cleaning - per visit", u:0, zh:"商業清潔（每次）"}, {d:"Consumables supply", u:0, zh:"耗材（自填）"}, ...Q_CARPET],
   strata: [{base:1, d:"Strata common area cleaning - per visit", u:0, zh:"公共區域（每次）"}, {k:"walls", d:"Wall stain removal", u:0, zh:"牆面污漬（自填）"}, ...Q_CARPET],
   carpet: [...Q_CARPET, {k:"carpet", d:"Rug clean (quoted from photo)", u:0, zh:"小地毯（看照片報價）"}]
@@ -1137,7 +1139,8 @@ const Q_FLYER_TYPES = ["first","oneoff"];
 const qFlyerOn = q => Q_FLYER_TYPES.includes(q.type) && !!q.flyer?.on;
 const qFlyerPct = q => Math.min(90, Math.max(0, Number(q.flyer?.pct ?? 20) || 0));
 const qDiscLine = q => { if(!qFlyerOn(q)) return null; const b = (q.items||[]).find(i => i.base); if(!b) return null;
-  const amtC = Math.round((Number(b.qty)||0)*(Number(b.unit)||0)*100), discC = Math.round(amtC * qFlyerPct(q) / 100); if(!discC) return null;
+  const mC = (q.items||[]).filter(i => i.m && !i.base && Number(i.qty) && Number(i.unit)).reduce((a,i) => a + Math.round((Number(i.qty)||0)*(Number(i.unit)||0)*100), 0);   // 客餐廳併進主項目一起打折
+  const amtC = Math.round((Number(b.qty)||0)*(Number(b.unit)||0)*100) + mC, discC = Math.round(amtC * qFlyerPct(q) / 100); if(!discC) return null;
   const f = (100 - qFlyerPct(q)) / 100;
   return {d: "Flyer discount " + qFlyerPct(q) + "% off (" + moneyD(amtC/100) + " x " + f.toFixed(2) + " = " + moneyD((amtC - discC)/100) + ")", qty: 1, unit: -discC/100, disc: true}; };
 // 主項目自動加上房型，例如 First-time clean - 2 bed / 2 bath / 1 living
@@ -1152,7 +1155,7 @@ const qLines = q => { const dl = qDiscLine(q), all = (q.items||[]).filter(i => N
   return all.filter(i => !mg.includes(i)).map(i => { if(!i.base) return i;
     const r = {...i}; if(rm && !/\d\s*bed/i.test(String(i.d||""))) r.d = String(i.d||"") + " - " + rm;
     if(mAmt){ r.unit = r2((Number(i.qty)||0)*(Number(i.unit)||0) + mAmt); r.qty = 1; }
-    if(dl){ r.orig = r2((Number(i.qty)||0)*(Number(i.unit)||0)); r.amount = r2(r.orig + dl.unit); r.discPct = qFlyerPct(q); }   // 折扣直接顯示在主項目右邊
+    if(dl){ r.orig = r2((Number(r.qty)||0)*(Number(r.unit)||0)); r.amount = r2(r.orig + dl.unit); r.discPct = qFlyerPct(q); }   // 折扣直接顯示在主項目右邊
     return r; }); };
 const qAmt = i => i.amount != null ? Number(i.amount) : (Number(i.qty)||0)*(Number(i.unit)||0);
 const moneyS = n => (Number(n) < 0 ? "-" : "") + moneyD(Math.abs(Number(n)||0));
@@ -1224,7 +1227,7 @@ function quoteForm(q){
       <div class="row" style="gap:8px;align-items:center;margin-top:6px"><span class="small grow">折扣 %</span><input name="flyerPct" type="number" inputmode="numeric" min="0" max="90" value="${esc(d.flyer?.pct ?? 20)}" data-input="qCalc" style="max-width:90px;margin:0"></div></div>` : ""}
     <label>項目（金額都是未稅，GST 自動加 10%）</label>
     <div class="small" style="margin-bottom:4px">每一行：英文說明 ／ − 數量 ＋ ／ 單價 $。到現場一邊看一邊按 ＋，數完就好，不怕數錯。</div>
-    <div id="qItems">${(d.items||[]).map((it,i) => `<div class="qitem"${it.base?' style="border-color:#0b2545"':""}>${it.base?`<div class="small" style="margin-bottom:4px"><b>⭐ 主項目</b>：整間清潔的價錢（數量是 1，Flyer 折扣只打這一行）</div>`:""}
+    <div id="qItems">${(d.items||[]).map((it,i) => `<div class="qitem"${it.base?' style="border-color:#0b2545"':""}>${it.base?`<div class="small" style="margin-bottom:4px"><b>⭐ 主項目</b>：整間清潔的價錢（數量是 1${Q_FLYER_TYPES.includes(d.type) ? "，Flyer 折扣只打這一行" : ""}）</div>`:""}
       <div class="qdl"><input name="d_${i}" maxlength="120" value="${esc(it.d||"")}" placeholder="Description (English)"><span class="qamt" id="qa_${i}">${esc(moneyD((Number(it.qty)||0)*(Number(it.unit)||0)))}</span></div>
       <div class="qline"><button class="btn qpm" data-a="qStep" data-id="${i}" data-v="-1" aria-label="減 1">−</button><input name="q_${i}" type="number" inputmode="decimal" step="1" min="0" value="${esc(it.qty??1)}" data-input="qCalc" aria-label="數量"><button class="btn qpm pri" data-a="qStep" data-id="${i}" data-v="1" aria-label="加 1">＋</button><input class="qu" name="u_${i}" type="number" inputmode="decimal" step="0.01" value="${esc(it.unit??"")}" data-input="qCalc" placeholder="單價 $" aria-label="單價"><button class="btn ghost" data-a="qDelRow" data-id="${i}" aria-label="刪除">✕</button></div></div>`).join("")}</div>
     <button class="btn" data-a="qAddRow" style="margin-top:6px">＋ 自訂項目</button>
@@ -1900,8 +1903,8 @@ const CHANGE = {
   qFlyer: () => { const d = qRead(), t = qSum(d), el = $("#qTot"); if(el) el.innerHTML = qTotHtml(t.ex, t.gst, t.total, d.freq, qDiscLine(d)); },
   qRegToggle: el => { const b = $("#qRegBox"); if(b) b.style.display = el.checked ? "block" : "none";
     // 定期價預設用主項目的「標準價」（Flyer 折扣不算進定期價）
-    const f = $("#f"), r = f?.elements.regRate, base = (qRead().items||[]).find(i => i.base);
-    if(el.checked && r && !r.value && Number(base?.unit) > 0){ r.value = Number(base.unit); r.dispatchEvent(new Event("input", {bubbles:true})); } },
+    const f = $("#f"), r = f?.elements.regRate, d = qRead(), bl = qLines({...d, flyer: null}).find(i => i.base);   // 原價（含客餐廳），不含 Flyer 折扣
+    if(el.checked && r && !r.value && bl && qAmt(bl) > 0){ r.value = qAmt(bl); r.dispatchEvent(new Event("input", {bubbles:true})); } },
   qClient: el => { const f = $("#f"), c = S.clients.find(x => x.id===el.value), h = $("#qNewHint"); if(!f) return;
     [["nName","name"],["nPhone","phone"],["nEmail","email"],["nAddr","address"]].forEach(([k, ck]) => { if(f.elements[k]) f.elements[k].value = c ? (c[ck]||"") : ""; });
     if(h) h.textContent = c ? "✅ 已自動帶入客戶資料。在這裡修改，會一起更新客戶資料。" : "會自動建立成「💬 報價中」客戶，下次就不用再填。"; },
