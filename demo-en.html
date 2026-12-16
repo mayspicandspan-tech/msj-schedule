@@ -39,6 +39,13 @@ nav .dot{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);co
 .tag{font-size:12px;padding:2px 8px;border-radius:9px;background:#eef1f6;color:var(--sub);white-space:nowrap}
 .tag.ok{background:#e2f5ea;color:var(--ok)}.tag.red{background:#fde7e7;color:var(--red)}.tag.teal{background:#e0f5f3;color:#0c7a72}.tag.quote{background:#fde8c8;color:#9a4a00;font-weight:600}
 .card.quote{border-left:5px solid #f59e0b;background:#fffaf1}
+.qitem{border:1px solid var(--line,#e3e7ee);border-radius:12px;padding:8px;margin-bottom:8px;background:#fff}
+.qitem input{margin:0;padding:10px 8px}.qitem .btn{padding:8px 0;min-width:0}
+.qdl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.qamt{font-size:13px;color:var(--sub);white-space:nowrap}
+.qline{display:grid;grid-template-columns:48px 54px 48px minmax(0,1fr) 40px;gap:6px;align-items:center;margin-top:6px}
+.qline .qpm{font-size:22px;font-weight:700;padding:6px 0;touch-action:manipulation;user-select:none;-webkit-user-select:none}.qline input{text-align:center}.qline .qu{text-align:left}
+.qchips{display:flex;flex-wrap:wrap;gap:6px}.qchips .btn{font-size:13px;padding:7px 10px}
+.qtot{margin-top:12px;padding:10px 12px;border-radius:12px;background:#f3f6fb}.qtot .row{padding:2px 0}.qtot .big{font-size:17px;color:var(--navy);border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
 .addons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
 .addon{margin:0!important;display:block;cursor:pointer}
 .addon input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
@@ -153,6 +160,7 @@ const JOB_HISTORY_DAYS = 400;  // 讀取多少天前的工作紀錄（報表可�
 const SERVICES = [
   ["regular","Regular home clean","regular home clean"],
   ["deep","Deep clean","deep clean"],
+  ["oneoff","One-off clean","one-off clean"],
   ["eol","End of lease","end of lease clean"],
   ["commercial","Commercial","commercial clean"],
   ["strata","Strata","strata clean"],
@@ -209,7 +217,7 @@ const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
 const zhDate = s => parse(s).toLocaleDateString("en-AU", {weekday:"short", day:"numeric", month:"short"});
 const enDate = s => parse(s).toLocaleDateString("en-AU", {weekday:"long", day:"numeric", month:"long"});
-const DEFAULT_HRS = {regular:2, deep:4, eol:5, commercial:3, strata:2, ndis:2, carpet:2, quote:0.5, other:2};
+const DEFAULT_HRS = {regular:2, oneoff:3, deep:4, eol:5, commercial:3, strata:2, ndis:2, carpet:2, quote:0.5, other:2};
 const durOf = j => Number(j.duration) > 0 ? Number(j.duration) : (DEFAULT_HRS[j.serviceType] ?? 2) + 0.5*addonsOf(j).length;
 const tMin = t => { if(!t) return null; const [h,m] = t.split(":").map(Number); return h*60 + (m||0); };
 const minT = m => `${pad(Math.floor(m/60)%24)}:${pad(Math.round(m%60))}`;
@@ -273,10 +281,11 @@ async function initFirebase(){
       if(since) q = fs.query(q, fs.where("date", ">=", since));
       return fs.onSnapshot(q, snap => cb(snap.docs.map(d => ({id:d.id, ...d.data()}))), err => toast("Load failed: "+err.code));
     },
-    add: (coll, data) => fs.addDoc(fs.collection(db,coll), {...data, createdAt: fs.serverTimestamp(), createdBy: auth.currentUser?.email||""}),
-    update: (coll, id, data) => fs.updateDoc(fs.doc(db,coll,id), {...data, updatedAt: fs.serverTimestamp(), updatedBy: auth.currentUser?.email||""}),
-    set: (coll, id, data) => fs.setDoc(fs.doc(db,coll,id), data, {merge:true}),
-    remove: (coll, id) => fs.deleteDoc(fs.doc(db,coll,id)),
+    // 寫入：最多等雲端回覆 5 秒；網路慢時先存在手機，之後自動同步，畫面不會卡住
+    add: (coll, data) => { const ref = fs.doc(fs.collection(db,coll)); return ack(fs.setDoc(ref, {...data, createdAt: fs.serverTimestamp(), createdBy: auth.currentUser?.email||""})).then(() => ref); },
+    update: (coll, id, data) => ack(fs.updateDoc(fs.doc(db,coll,id), {...data, updatedAt: fs.serverTimestamp(), updatedBy: auth.currentUser?.email||""})),
+    set: (coll, id, data) => ack(fs.setDoc(fs.doc(db,coll,id), data, {merge:true})),
+    remove: (coll, id) => ack(fs.deleteDoc(fs.doc(db,coll,id))),
     getAll: async coll => (await fs.getDocs(fs.collection(db,coll))).docs.map(d => ({id:d.id, ...d.data()})),
     // 發票號碼用交易取得，兩個人同時開發票也不會重號
     claimInvoiceNo: (no, auto) => fs.runTransaction(db, async tx => {
@@ -285,7 +294,12 @@ async function initFirebase(){
       const use = auto ? next : no;
       if(use >= next) tx.set(ref, {nextInvoiceNo: use + 1}, {merge:true});
       return use;
-    })
+    }),
+    claimQuoteNo: () => withTimeout(fs.runTransaction(db, async tx => {
+      const ref = fs.doc(db,"settings","main"); const snap = await tx.get(ref);
+      const use = Number(snap.exists() ? snap.data().nextQuoteNo : 0) || 1001;
+      tx.set(ref, {nextQuoteNo: use + 1}, {merge:true}); return use;
+    }), 12000, "Connection unstable – could not get a quote number. Check your connection and save again")
   };
 }
 
@@ -326,19 +340,20 @@ function initDemo(){
       (watchers[coll] ||= []).push(w); setTimeout(w, 0);
       return () => { watchers[coll] = watchers[coll].filter(x => x!==w); };
     },
-    add: async (coll, data) => { load(); (mem[coll] ||= {})[uid()] = {...data, createdAt:new Date().toISOString()}; save(); emit(coll); },
+    add: async (coll, data) => { load(); const id = uid(); (mem[coll] ||= {})[id] = {...data, createdAt:new Date().toISOString()}; save(); emit(coll); return {id}; },
     update: async (coll, id, data) => { load(); mem[coll][id] = {...mem[coll][id], ...data}; save(); emit(coll); },
     set: async (coll, id, data) => { load(); (mem[coll] ||= {})[id] = {...(mem[coll][id]||{}), ...data}; save(); emit(coll); },
     remove: async (coll, id) => { load(); delete mem[coll][id]; save(); emit(coll); },
     getAll: async coll => list(coll),
     claimInvoiceNo: async (no, auto) => { load(); const st = ((mem.settings ||= {}).main ||= {});
       const next = Number(st.nextInvoiceNo)||124; const use = auto ? next : no; if(use >= next) st.nextInvoiceNo = use + 1; save(); emit("settings"); return use; },
+    claimQuoteNo: async () => { load(); const st = ((mem.settings ||= {}).main ||= {}); const use = Number(st.nextQuoteNo)||1001; st.nextQuoteNo = use + 1; save(); emit("settings"); return use; },
     reset: () => { mem = seed(); save(); ["crews","clients","jobs","settings"].forEach(emit); }
   };
 }
 
 /* ---------------- 狀態 ---------------- */
-const S = { view: (()=>{ try { return localStorage.getItem("msjView")||"list"; } catch(e){ return "list"; } })(), user:null, role:null, tab:"today", date:todayStr(), crews:[], clients:[], jobs:[], settings:{}, q:"", loading:true, rp:"month", rpFrom:"", rpTo:"" };
+const S = { quotes:[], qResp:null, qf:"open", view: (()=>{ try { return localStorage.getItem("msjView")||"list"; } catch(e){ return "list"; } })(), user:null, role:null, tab:"today", date:todayStr(), crews:[], clients:[], jobs:[], settings:{}, q:"", loading:true, rp:"month", rpFrom:"", rpTo:"" };
 const num2 = n => (Number(n)||0).toLocaleString("en-AU",{minimumFractionDigits:2, maximumFractionDigits:2});
 const moneyD = n => "$" + num2(n);   // 發票、簡訊用（有 $）
 const money = n => num2(n);          // app 畫面用（不顯示 $）
@@ -352,6 +367,8 @@ function subscribe(){
   unsubs.push(api.watch("settings", r => { S.settings = r.find(x=>x.id==="main") || {}; render(); scheduleCrewSync(); }));
   unsubs.push(api.watch("crewJobs", r => { S.crewMirror = Object.fromEntries(r.map(x => [x.id, x])); scheduleCrewSync(); }));
   unsubs.push(api.watch("fbResponses", r => { S.fbResp = r; applyFbResponses(); }));
+  unsubs.push(api.watch("quotes", r => { S.quotes = r; render(); applyQuoteResponses(); }));
+  unsubs.push(api.watch("quoteResponses", r => { S.qResp = r; applyQuoteResponses(); }));
 }
 // 客戶填的反饋表 → 寫回工作紀錄（只在 admin 端執行）
 function applyFbResponses(){
@@ -387,22 +404,24 @@ function render(){
     return;
   }
   const due = dueList();
-  const titles = {today:"Daily schedule", clients:"Clients", remind:"Reminders", report:"KPI & reports", settings:"Settings"};
+  const titles = {today:"Daily schedule", clients:"Clients", remind:"Reminders", report:"KPI & completed", settings:"Settings", quotes:"Quotes"};
   let body = "";
   if(S.tab==="today") body = todayView(due);
   if(S.tab==="clients") body = clientsView();
   if(S.tab==="remind") body = remindView(due);
   if(S.tab==="settings") body = settingsView();
   if(S.tab==="report") body = reportView();
+  if(S.tab==="quotes") body = quotesView();
   const fab = S.tab==="today" ? `<button class="fab" data-a="newJob">＋ New job</button>` :
               S.tab==="clients" ? (S.cf==="quote" ? `<button class="fab" style="background:#f59e0b" data-a="newQuote">＋ New quote client</button>` : `<button class="fab" data-a="newClient">＋ New client</button>`) :
+              S.tab==="quotes" ? `<button class="fab" style="background:#f59e0b" data-a="newQuoteDoc">＋ New quote</button>` :
               S.tab==="settings" ? `<button class="fab" data-a="newCrew">＋ New crew</button>` : "";
   const tab = (k, icon, label, dot) => `<button class="${S.tab===k?"on":""}" data-a="tab" data-id="${k}"><b>${icon}</b>${label}${dot?`<span class="dot">${dot}</span>`:""}</button>`;
   app.innerHTML = `
     <header><h1>MSJ · ${titles[S.tab]}</h1>${DEMO?`<span class="badge">DEMO</span>`:""}</header>
     <main>${body}</main>
     ${fab}
-    <nav>${tab("today","📅","Schedule")}${tab("clients","👥","Clients")}${tab("remind","🔔","Reminders", due.length||"")}${tab("report","📊","Reports")}${tab("settings","⚙️","Settings")}</nav>`;
+    <nav>${tab("today","📅","Schedule")}${tab("clients","👥","Clients")}${tab("quotes","📝","Quotes", (S.quotes||[]).filter(q=>q.status==="accepted"&&!q.scheduledAt).length||"")}${tab("remind","🔔","Reminders", due.length||"")}${tab("report","📊","Reports")}${tab("settings","⚙️","Settings")}</nav>`;
 }
 
 function loginView(){
@@ -522,14 +541,14 @@ function jobCard(j){
     ${notes.length?`<div class="note">⚠️ Notes: ${notes.map(esc).join("<br>")}</div>`:""}
     ${j.leaderNote?`<div class="note" style="background:#eef4ff;color:#23407a">📝 Leader note: ${esc(j.leaderNote)}</div>`:""}
     ${fbNote(j)}
-    ${isCash(j)?`<div class="note" style="background:${j.cashCollected?"#e7f6ec;color:#166534":"#fff7e0;color:#7a5200"}">📌 ${j.price||j.invoice?money(jobAmt(j).total):""}${j.cashCollected?` · ✅${j.cashSettledWith?"（隨 "+esc(zhDate(j.cashSettledWith))+"）":""}${j.cashCollectedBy?"（"+esc(j.cashCollectedBy)+"）":""}`:j.cashDeferred?" · ⏭ 下次":" · 未確認"}${!j.cashCollected&&cashOwed(j).total?`<div>＋上次 ${money(cashOwed(j).total)}</div>`:""}</div>`:""}
+    ${isCash(j)?`<div class="note" style="background:${j.cashCollected?"#e7f6ec;color:#166534":"#fff7e0;color:#7a5200"}">📌 ${j.price||j.invoice?money(jobAmt(j).total):""}${j.cashCollected?` · ✅${j.cashSettledWith?" (with "+esc(zhDate(j.cashSettledWith))+")":""}${j.cashCollectedBy?"（"+esc(j.cashCollectedBy)+"）":""}`:j.cashDeferred?" · ⏭ Next time":" · Unconfirmed"}${!j.cashCollected&&cashOwed(j).total?`<div>+ last time ${money(cashOwed(j).total)}</div>`:""}</div>`:""}
     <div class="btns">
       ${j.address?`<a class="btn" href="${mapUrl(j.address)}" target="_blank" rel="noopener">Navigate</a>`:""}
       ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">Call</a>`:""}
       ${j.phone?`<button class="btn teal" data-a="sms" data-id="${j.id}">SMS${j.smsSentAt?" ✓":""}</button>`:""}
       <button class="btn" data-a="toggleDone" data-id="${j.id}">${done?"Undo":"Done ✔"}</button>
       ${done?`<button class="btn pri" data-a="invoiceJob" data-id="${j.id}">🧾 ${j.invoice?"Invoice #"+esc(j.invoice.no):"Invoice"}</button>`:""}
-      ${done&&isCash(j)?`<button class="btn ghost" data-a="cashJob" data-id="${j.id}">${j.cashCollected?"改回未確認":"📌 確認"}</button>`:""}
+      ${done&&isCash(j)?`<button class="btn ghost" data-a="cashJob" data-id="${j.id}">${j.cashCollected?"Undo":"📌 Confirm"}</button>`:""}
       ${done&&j.phone?`<button class="btn" data-a="fbSmsJob" data-id="${j.id}">📲 Send feedback to client${j.feedbackSmsAt?" ✓":""}</button>`:""}
       ${done?`<button class="btn" style="color:#6b21a8;border-color:#e9c8f5" data-a="fbJob" data-id="${j.id}">✏️ Log manually</button>`:""}
       ${done||!j.phone?"":`<a class="btn" style="color:#7c2d12;border-color:#f5c9a8" target="_top" href="${smsHref(j.phone, buildSms(j, j.date, j.time, "late_soft"))}" data-a="sendSms" data-id="${j.id}">🚗 Late</a><button class="btn ghost" data-a="lateJob" data-id="${j.id}" title="Add ETA">⏱</button>`}
@@ -556,6 +575,7 @@ function clientsView(){
       ${c.notes?`<div class="note">⚠️ ${esc(c.notes)}</div>`:""}
       <div class="btns">
         <button class="btn pri" data-a="jobForClient" data-id="${c.id}">${isQuoteClient(c)?"Book inspection":"Schedule"}</button>
+        <button class="btn" data-a="quoteForClient" data-id="${c.id}">📝 Quote</button>
         ${isQuoteClient(c)?`<button class="btn" style="color:#166534;border-color:#a7dbb8" data-a="convertClient" data-id="${c.id}">🎉 Won</button>`:""}
         ${c.phone?`<a class="btn" href="tel:${telNum(c.phone)}">Call</a>`:""}
         <button class="btn ghost" data-a="editClient" data-id="${c.id}">Edit</button>
@@ -603,6 +623,7 @@ function settingsView(){
       <label>End of lease: Google review SMS</label><textarea id="smsTplRVE" style="min-height:110px">${esc(tplOf("review_eol"))}</textarea>
       <label>Commercial: Google review SMS</label><textarea id="smsTplRVC" style="min-height:110px">${esc(tplOf("review_commercial"))}</textarea>
       <label>Strata common areas: Google review SMS</label><textarea id="smsTplRVS" style="min-height:110px">${esc(tplOf("review_strata"))}</textarea>
+      <label>Quote SMS ({quoteno} quote no., {service} service, {total} total, {link} accept link)</label><textarea id="smsTplQ" style="min-height:110px">${esc(S.settings.smsQuote||DEFAULT_SMS_QUOTE)}</textarea>
       <label>Google review link (optional, starts with https://)</label><input id="reviewUrl" type="url" value="${esc(S.settings.reviewUrl||"")}" placeholder="https://g.page/r/...">
       <div class="btns"><button class="btn pri" data-a="saveTpl">Save template</button><button class="btn ghost" data-a="resetTpl">Reset</button></div></div>
     <h3>Invoice settings</h3>
@@ -623,7 +644,7 @@ function settingsView(){
     <div class="card"><div class="sub">Logged in as: ${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">Log out</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">Reset demo data</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.2</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.38 (Demo)</div>`;
 }
 
 
@@ -680,6 +701,8 @@ function kpiView(from, to){
       ${tile("Total clients", S.clients.filter(c=>!isQuoteClient(c)).length, `Recurring ${recurring} · One-off ${S.clients.filter(c=>!isQuoteClient(c)).length-recurring}`)}
       ${(() => { const qs = S.clients.filter(isQuoteClient).length, won = S.clients.filter(c => c.convertedAt && tsYmd(c.convertedAt)>=from && tsYmd(c.convertedAt)<=to).length;
         return tile("💬 Open quotes", qs, `Won this period: ${won}`); })()}
+      ${(() => { const qs = (S.quotes||[]).filter(q => q.date>=from && q.date<=to), sent = qs.filter(q=>q.status&&q.status!=="draft"), acc = qs.filter(q=>q.status==="accepted");
+        return tile("📝 Quotes", sent.length, `Accepted ${acc.length}${sent.length?" ("+Math.round(acc.length/sent.length*100)+"%)":""}`); })()}
       ${(() => { const cx = S.jobs.filter(j => isCancelled(j) && j.date>=from && j.date<=to); const a = cx.filter(j=>j.cancelBy!=="us").length;
         return tile("Cancellations", cx.length, `by client ${a} · by us ${cx.length-a}`); })()}
     </div>
@@ -774,7 +797,8 @@ function jobForm(j = {}){
   openSheet(`${sheetHead(isNew?"New job":"Edit job")}
   <form id="f" onsubmit="return false">
     <label>Client *</label>
-    <select name="clientId" data-change="pickClient"><option value="">— Select client —</option>${S.clients.map(c=>opt(c.id,c.name,j.clientId)).join("")}</select>
+    ${S.clients.length > 6 ? `<input name="jFind" data-input="qFind" data-pick="pickClient" placeholder="🔍 Search name or phone" autocomplete="off">` : ""}
+    <select name="clientId" data-change="pickClient"><option value="">— Select client —</option>${qSortedClients().map(c=>opt(c.id,qClientLabel(c),j.clientId)).join("")}</select>
     <div class="two"><div><label>Date *</label><input name="date" type="date" value="${esc(j.date||S.date)}"></div>
       <div><label>Time</label><input name="time" type="time" value="${esc(j.time||"09:00")}"></div></div>
     ${(() => { const d = Number(j.duration)||0, hh = Math.floor(d), mm = Math.round((d-hh)*60);
@@ -1032,6 +1056,383 @@ function showInvoice(inv, jobId){
 }
 function closeInvoice(){ const v = $("#invView"); if(v) v.style.display = "none"; document.body.classList.remove("printing-inv"); }
 
+/* ---------------- 報價系統（v5.3） ---------------- */
+// 報價單只給 admin 看；價格只存在報價裡，不會出現在排班、隊長畫面或報表金額
+const Q_TYPES = [["eol","End of lease clean","End of lease","eol"],["deep","Deep clean","Deep clean","deep"],["home","Home cleaning","Home cleaning","regular"],["first","First-time clean","First-time clean","regular"],["oneoff","One-off clean","One-off clean","oneoff"],
+  ["commercial","Commercial cleaning","Commercial","commercial"],["strata","Strata common area cleaning","Strata","strata"],["carpet","Carpet steam cleaning","Carpet","carpet"]];
+const qType = k => Q_TYPES.find(t => t[0]===k) || Q_TYPES[0];
+const Q_FREQ = [["","One-off","One-off"],["weekly","Weekly","Weekly"],["fortnightly","Fortnightly","Fortnightly"],["3weekly","Every 3 weeks","Every 3 weeks"],["monthly","Monthly","Monthly"]];
+const qFreq = k => Q_FREQ.find(f => f[0]===(k||"")) || Q_FREQ[0];
+const Q_CARPET = [
+  {k:"carpet", d:"Carpet steam clean - room up to 10 sq m", u:80, zh:"Carpet room ≤10m² $80"},
+  {k:"carpet", d:"Carpet steam clean - room over 10 sq m", u:110, zh:"Carpet room >10m² $110"},
+  {k:"carpet", d:"Carpet steam clean - open-plan living/dining", u:150, zh:"Carpet open-plan living $150"},
+  {k:"carpet", d:"Carpet steam clean - separate living or dining room", u:140, zh:"Carpet separate living/dining $140"},
+  {k:"carpet", d:"Carpet steam clean - hallway + staircase", u:80, zh:"Carpet hall + stairs $80"}];
+const Q_EXTRA = {
+  oven:{k:"oven", d:"Oven clean", u:60, zh:"Oven $60"}, fridge:{k:"fridge", d:"Fridge clean (inside)", u:0, zh:"Fridge (enter price)"},
+  win:{k:"window", d:"Windows (each)", u:10, zh:"Windows $10 each"}, slide:{k:"window", d:"Sliding windows + tracks (per panel)", u:20, zh:"Sliding windows $20/panel"},
+  floor:{k:"window", d:"Floor-to-ceiling windows / glass doors (per panel)", u:20, zh:"Floor-to-ceiling glass $20/panel"},
+  blinds:{d:"Venetian blinds (per set)", u:30, zh:"Venetian blinds $30/set"}, shutters:{d:"Shutters (per set)", u:20, zh:"Shutters $20/set"},
+  balcony:{k:"balcony", d:"Balcony clean", u:0, zh:"Balcony (enter price)"}, mould:{d:"Mould removal", u:60, zh:"Mould removal $60"},
+  wallwash:{k:"walls", d:"Wall perimeter wash", u:0, zh:"Wall perimeter wash (enter price)"}, brush:{k:"walls", d:"Brush wall", u:0, zh:"Brush wall (enter price)"}};
+const qX = (...ks) => ks.map(k => Q_EXTRA[k]);
+// 居家清潔 add-on（照官網價目表）
+const Q_HOME_ADDONS = [
+  {k:"oven", d:"Oven clean", u:60, zh:"Oven $60"},
+  {d:"Rangehood clean", u:40, zh:"Rangehood $40"},
+  {k:"fridge", d:"Fridge clean", u:50, zh:"Fridge $50"},
+  {d:"Inside cupboards (1-3 bed, must be empty)", u:50, zh:"Inside cupboards 1-3 bed $50"},
+  {d:"Inside cupboards (4-6 bed, must be empty)", u:110, zh:"Inside cupboards 4-6 bed $110"},
+  {k:"window", d:"Windows (each)", u:10, zh:"Windows $10 each"},
+  {k:"window", d:"Sliding windows + tracks (per panel)", u:20, zh:"Sliding windows $20/panel"},
+  {k:"window", d:"Floor-to-ceiling windows / glass doors (per panel)", u:20, zh:"Floor-to-ceiling glass $20/panel"},
+  {d:"Shutters (per set)", u:10, zh:"Shutters $10/set"},
+  {d:"Venetian blinds (per blind)", u:20, zh:"Venetian blinds $20 each"},
+  {d:"Patio", u:25, zh:"Patio $25"},
+  {k:"balcony", d:"Balcony clean", u:0, zh:"Balcony (enter price)"},
+  {d:"Garage sweep & remove cobwebs", u:25, zh:"Garage sweep + cobwebs $25"},
+  {d:"Study / office / multipurpose room (per room)", u:15, zh:"Study / office room $15 each"},
+  {d:"Powder room", u:15, zh:"Powder room $15"},
+  {d:"Indoor glass handrail (per panel)", u:20, zh:"Glass handrail $20/panel"},
+  {d:"Mould removal", u:60, zh:"Mould removal $60"}];
+// 客廳／餐廳：報價單上不另外列，自動併進主項目（退租、第一次清潔）
+const Q_LIVING = [{m:1, d:"Living area", u:30, zh:"Living $30"}, {m:1, d:"Dining area", u:30, zh:"Dining $30"}, {m:1, d:"Living & dining area (apartment)", u:35, zh:"Apartment living & dining $35"}];
+const Q_PRESETS = {
+  home: [{base:1, d:"Home cleaning", u:0, zh:"Home cleaning (base)"}, ...Q_HOME_ADDONS, ...Q_CARPET],
+  first: [{base:1, d:"First-time clean", u:0, zh:"First-time clean (base)"}, ...Q_LIVING, ...Q_HOME_ADDONS, ...Q_CARPET],
+  oneoff: [{base:1, d:"One-off clean", u:0, zh:"One-off clean (base)"}, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
+  deep: [{base:1, d:"Deep clean", u:0, zh:"Deep clean (base)"}, ...qX("oven","fridge","win","slide","floor","blinds","shutters","balcony","mould","wallwash"), ...Q_CARPET],
+  eol: [{base:1, d:"End of lease clean", u:0, zh:"End of lease (base)"},
+    ...Q_LIVING, ...qX("mould","win","slide","floor","blinds","shutters","balcony","fridge","wallwash","brush"), ...Q_CARPET],
+  commercial: [{base:1, d:"Commercial cleaning - per visit", u:0, zh:"Commercial (per visit)"}, {d:"Consumables supply", u:0, zh:"Consumables (enter price)"}, ...Q_CARPET],
+  strata: [{base:1, d:"Strata common area cleaning - per visit", u:0, zh:"Common areas (per visit)"}, {k:"walls", d:"Wall stain removal", u:0, zh:"Wall stains (enter price)"}, ...Q_CARPET],
+  carpet: [...Q_CARPET, {k:"carpet", d:"Rug clean (quoted from photo)", u:0, zh:"Rug (quote from photo)"}]
+};
+const Q_SCOPE = {
+  home: "Kitchen, bathrooms, toilets and living areas cleaned\nBenchtops, sinks, splashbacks and appliance exteriors wiped\nDusting of reachable surfaces, skirting boards and light switches\nFloors vacuumed and mopped\nMSJ attention to detail: door frame tops and window tracks\nOven, fridge and inside cupboards are available as add-ons",
+  first: "First-time clean to bring the home up to MSJ standard\nKitchen, bathrooms, toilets and living areas cleaned\nBenchtops, sinks, splashbacks and appliance exteriors wiped\nDusting of reachable surfaces, skirting boards and light switches\nFloors vacuumed and mopped\nMSJ attention to detail: door frame tops and window tracks\nOven, rangehood and other add-ons are one-off items, not included in regular cleans",
+  deep: "Everything in a standard home clean, plus:\nCupboard fronts, door frames and skirting boards detailed\nWindow and sliding-door tracks, light fittings and fan blades\nBuild-up removed from bathrooms, tiles and kitchen surfaces\nMSJ attention to detail: door frame tops, power points and other hard-to-reach spots\nOven clean is available as an add-on",
+  oneoff: "One-off top-to-bottom clean of the whole home\nKitchen: benchtops, sink, splashback, cooktop and cupboard fronts\nBathrooms, toilets and laundry fully cleaned and descaled\nSkirting boards, door frames, light switches, window and sliding-door tracks\nFloors vacuumed and mopped\nMSJ attention to detail: door frame tops, door handles and other easy-to-miss spots",
+  eol: "Full end of lease clean to real estate inspection standard\nKitchen: oven, rangehood and cooktop included; benchtops, sink and splashback\nCupboards and wardrobes: doors inside and out, inside (must be empty) and on top\nBathrooms, toilets and laundry fully cleaned and descaled\nSkirting boards, door frames, light switches, window and sliding-door tracks\nFloors vacuumed and mopped\nMSJ attention to detail: tops of cupboards, high shelf tops, door frame tops and other high, hidden spots\nBefore and after photos provided",
+  commercial: "Toilets and amenities cleaned, sanitised and polished\nConsumables replaced when out (paper towel, toilet paper, soap)\nAll desk and workstation bins emptied and relined\nKitchen / tearoom fully cleaned: benches, sink, microwave inside and out, cupboards and floor\nDesks and surfaces dusted and wiped; floors vacuumed and mopped",
+  strata: "Common areas: corridors, walkways and laundry room\nFloors swept, vacuumed and mopped\nHandrails, doors, glass and touch points wiped\nWall stains removed where present\nAny issues found on site reported to the strata manager",
+  carpet: "Steam extraction with our own commercial-grade machine\nPre-treatment of high-traffic areas and common stains\nPriced per space (bedroom, living area, hallway)\nRugs quoted from a photo"
+};
+// 定期清潔選項（Regular clean – your choices）
+const Q_REG_FREQ = [["weekly","Weekly",20,"Weekly"],["fortnightly","Every 2 weeks (fortnightly)",15,"Fortnightly"],["3weekly","Every 3 weeks",10,"3-weekly"],["monthly","Every 4 weeks (monthly)",5,"4-weekly"]];
+const qRegOk = q => !!(q.reg && q.reg.on && Number(q.reg.rate) > 0);
+const qRegRows = q => { const r = q.reg || {}, rc = Math.round(Number(r.rate||0) * 100), base = rc / 100, inc = Math.round(rc * 1.1) / 100;
+  return {base, inc, rows: Q_REG_FREQ.map(([k, en, def, zh]) => { const pct = Math.min(90, Math.max(0, Number(r.pct?.[k] ?? def) || 0));
+    const exC = Math.round(rc * (100 - pct) / 100), gC = Math.round(exC / 10);   // 外加 GST
+    return {k, en, zh, pct, ex: exC/100, gst: gC/100, price: (exC + gC)/100}; })}; };
+const qRegHtml = q => { if(!(Number(q.reg?.rate) > 0)) return `<div class="small">Enter the standard rate to see each frequency's price.</div>`;
+  const {base, inc, rows} = qRegRows(q); return `<div class="small">Standard: <b>${esc(moneyD(base))} + GST</b> (${esc(moneyD(inc))} incl. GST) per clean</div>` + rows.map(x => `<div class="row"><span class="grow">${esc(x.zh)} (${esc(x.pct)}% off)</span><span>${esc(moneyD(x.ex))} + GST = <b>${esc(moneyD(x.price))}</b></span></div>`).join(""); };
+const qSortedClients = () => S.clients.slice().sort((a,b) => (isQuoteClient(b)?1:0)-(isQuoteClient(a)?1:0) || String(a.name).localeCompare(String(b.name)));
+const qClientLabel = c => (isQuoteClient(c)?"💬 ":"") + (c.name||"") + (c.phone ? " · " + c.phone : "");
+const qChipsHtml = d => (Q_PRESETS[d.type]||[]).map((p,i) => { const n = p.base ? 0 : (d.items||[]).filter(x => !x.base && x.d === p.d).reduce((a,x) => a + (Number(x.qty)||0), 0);
+  return `<button class="btn${n ? " pri" : ""}" data-a="qAddPreset" data-id="${i}">${esc(p.zh)}${n ? ` <b>×${esc(n)}</b>` : ""}</button>`; }).join("");
+const DEFAULT_SMS_QUOTE = "Hi {name}, thank you for considering MSJ Spotless Solution. Your quote {quoteno} for {service} is {total} inc GST. You can view and accept it here: {link}\nAny questions, just reply here. Thanks!";
+const qNo = q => q.no ? "Q" + q.no : "(no number)";
+// Flyer 優惠：只打「主項目」（例如 2 房 2 衛 1 廳的清潔），附加項目原價疊加，最後再加 GST
+const Q_FLYER_TYPES = ["first","oneoff"];
+const qFlyerOn = q => Q_FLYER_TYPES.includes(q.type) && !!q.flyer?.on;
+const qFlyerPct = q => Math.min(90, Math.max(0, Number(q.flyer?.pct ?? 20) || 0));
+const qDiscLine = q => { if(!qFlyerOn(q)) return null; const b = (q.items||[]).find(i => i.base); if(!b) return null;
+  const mC = (q.items||[]).filter(i => i.m && !i.base && Number(i.qty) && Number(i.unit)).reduce((a,i) => a + Math.round((Number(i.qty)||0)*(Number(i.unit)||0)*100), 0);   // 客餐廳併進主項目一起打折
+  const amtC = Math.round((Number(b.qty)||0)*(Number(b.unit)||0)*100) + mC, discC = Math.round(amtC * qFlyerPct(q) / 100); if(!discC) return null;
+  const f = (100 - qFlyerPct(q)) / 100;
+  return {d: "Flyer discount " + qFlyerPct(q) + "% off (" + moneyD(amtC/100) + " x " + f.toFixed(2) + " = " + moneyD((amtC - discC)/100) + ")", qty: 1, unit: -discC/100, disc: true}; };
+// 主項目自動加上房型，例如 First-time clean - 2 bed / 2 bath / 1 living
+const qRooms = q => [q.bed ? q.bed + " bed" : "", q.bath ? q.bath + " bath" : "", q.living ? q.living + " living & dining" : ""].filter(Boolean).join(" / ");
+const qMergedLiving = q => { const all = (q.items||[]).filter(i => Number(i.qty) && Number(i.unit)); if(!all.some(i => i.base)) return 0;
+  return all.filter(i => i.m && !i.base).reduce((a,i) => a + (/dining area$/i.test(i.d) && !/living/i.test(i.d) ? 0 : (Number(i.qty)||0)), 0); };
+const qLines = q => { const dl = qDiscLine(q), all = (q.items||[]).filter(i => Number(i.qty) && Number(i.unit));
+  // 退租的客廳／餐廳（m）：自動併進主項目，報價單只顯示一行，例如「1 bed / 1 bath / 1 living & dining  $335」
+  const hasBase = all.some(i => i.base), mg = hasBase ? all.filter(i => i.m && !i.base) : [];
+  const mAmt = r2(mg.reduce((a,i) => a + (Number(i.qty)||0)*(Number(i.unit)||0), 0)), mCnt = mg.reduce((a,i) => a + (/dining area$/i.test(i.d) && !/living/i.test(i.d) ? 0 : (Number(i.qty)||0)), 0);
+  const rm = qRooms(!q.living && mCnt ? {...q, living: mCnt} : q);
+  return all.filter(i => !mg.includes(i)).map(i => { if(!i.base) return i;
+    const r = {...i}; if(rm && !/\d\s*bed/i.test(String(i.d||""))) r.d = String(i.d||"") + " - " + rm;
+    if(mAmt){ r.unit = r2((Number(i.qty)||0)*(Number(i.unit)||0) + mAmt); r.qty = 1; }
+    if(dl){ r.orig = r2((Number(r.qty)||0)*(Number(r.unit)||0)); r.amount = r2(r.orig + dl.unit); r.discPct = qFlyerPct(q); }   // 折扣直接顯示在主項目右邊
+    return r; }); };
+const qAmt = i => i.amount != null ? Number(i.amount) : (Number(i.qty)||0)*(Number(i.unit)||0);
+const moneyS = n => (Number(n) < 0 ? "-" : "") + moneyD(Math.abs(Number(n)||0));
+const qSum = q => { const ex = r2(qLines(q).reduce((a,i) => a + qAmt(i), 0)); const gst = r2(ex*0.1); return {ex, gst, total: r2(ex+gst)}; };
+const qExpired = q => q.status==="sent" && q.validUntil && q.validUntil < todayStr();
+const qStatus = q => q.status==="accepted" ? ["✅ Accepted","ok"] : q.status==="declined" ? ["✖ Declined","red"] : qExpired(q) ? ["⌛ Expired",""] : q.status==="sent" ? ["📤 Sent","quote"] : ["📝 Draft",""];
+const qLink = q => q.token ? location.origin + location.pathname.replace(/[^/]*$/, "") + "quote.html?t=" + encodeURIComponent(q.token) : "";
+const qDays = iso => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+const qFirst = n => String(n||"").split(/[\s(]/)[0].slice(0,40);
+const qService = q => qType(q.type)[1].toLowerCase() + (q.freq ? " (" + qFreq(q.freq)[1].toLowerCase() + ")" : "");
+const qAddons = q => [...new Set((q.items||[]).map(i => i.k).filter(k => ADDONS.some(d => d[0]===k)))];
+function qSmsText(q){
+  const tpl = S.settings.smsQuote || DEFAULT_SMS_QUOTE, {total} = qSum(q);
+  let t = tpl.replaceAll("{name}", qFirst(q.clientName)).replaceAll("{quoteno}", qNo(q)).replaceAll("{service}", qService(q))
+    .replaceAll("{total}", moneyD(total) + (q.freq ? " per visit" : "")).replaceAll("{link}", qLink(q));
+  if(q.token && !tpl.includes("{link}")) t += " " + qLink(q);
+  return t;
+}
+
+function quotesView(){
+  const f = S.qf || "open";
+  const all = (S.quotes||[]).slice().sort((a,b) => (b.date||"").localeCompare(a.date||"") || (Number(b.no)||0) - (Number(a.no)||0));
+  const open = q => q.status!=="accepted" && q.status!=="declined";
+  const list = all.filter(q => f==="all" ? true : f==="open" ? open(q) : q.status===f);
+  const follow = all.filter(q => q.status==="sent" && q.sentAt && qDays(q.sentAt) >= 3 && !qExpired(q));
+  const won = all.filter(q => q.status==="accepted" && !q.scheduledAt);
+  const chip = (k,l) => `<button class="btn ${f===k?"pri":""}" data-a="qFilter" data-id="${k}">${l}</button>`;
+  return `${won.length?`<div class="card" style="border-left:5px solid #16a34a;background:#f0fbf4"><div class="name">🎉 Accepted – not yet scheduled (${won.length})</div>
+      ${won.map(q => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><div class="grow">${esc(q.clientName)}<div class="small">${esc(qNo(q))} · ${esc(qType(q.type)[2])}${q.response?.name?" · Signed: "+esc(q.response.name):""}</div></div><button class="btn pri" data-a="qSchedule" data-id="${q.id}">Schedule</button></div>`).join("")}</div>`:""}
+    ${follow.length?`<div class="banner">⏰ ${follow.length} quote(s) sent over 3 days ago with no reply – follow up: ${follow.map(q=>esc(q.clientName)).join(", ")}</div>`:""}
+    <div class="btns" style="margin:0 0 8px">${chip("open",`Open ${all.filter(open).length}`)}${chip("accepted",`✅ Accepted ${all.filter(q=>q.status==="accepted").length}`)}${chip("declined",`✖ Declined ${all.filter(q=>q.status==="declined").length}`)}${chip("all",`All ${all.length}`)}</div>
+    ${list.length ? list.map(q => { const [st, cls] = qStatus(q), {total} = qSum(q);
+      return `<div class="card ${q.status==="accepted"?"":"quote"}" data-a="qOpen" data-id="${q.id}" style="cursor:pointer">
+        <div class="row"><div class="grow"><div class="name">${esc(q.clientName)}</div><div class="sub">${esc(qNo(q))} · ${esc(qType(q.type)[2])}${q.freq?" · "+esc(qFreq(q.freq)[2]):""}</div></div><span class="tag ${cls}">${st}</span></div>
+        <div class="row" style="margin-top:6px"><div class="grow small">Quoted ${esc(zhDate(q.date))} · valid to ${esc(zhDate(q.validUntil))}${q.sentAt?` · sent ${qDays(q.sentAt)} day(s) ago`:""}</div><b>${esc(moneyD(total))}${q.freq?"<span class='small'>/visit</span>":""}</b></div>
+        ${q.response?.comment?`<div class="note" style="margin-top:6px">💬 Client comment: "${esc(q.response.comment)}"</div>`:""}
+      </div>`; }).join("") : `<div class="empty">No quotes yet. Tap "＋ New quote" to start.</div>`}`;
+}
+
+function qNewDraft(clientId){
+  const c = S.clients.find(x => x.id===clientId);
+  const type = c ? (Q_TYPES.find(t => t[3]===c.serviceType)||Q_TYPES[0])[0] : "eol";
+  return {clientId: c?.id || "", type, freq:"", validDays:30, bed:"", bath:"", living:"", items:[{base:1, d:qType(type)[1], qty:1, unit:""}], scope:Q_SCOPE[type], notes:""};
+}
+function quoteForm(q){
+  S.qDraft = JSON.parse(JSON.stringify(q));
+  const d = S.qDraft;
+  { const c0 = d.clientId && S.clients.find(x => x.id===d.clientId);   // 選了客戶：自動帶入資料
+    if(c0 && !d.nName){ d.nName = c0.name||""; d.nPhone = c0.phone||""; d.nEmail = c0.email||""; d.nAddr = c0.address||""; } }
+  const sorted = qSortedClients();
+  const {ex, gst, total} = qSum(d);
+  openSheet(`${sheetHead(d.id ? "Edit quote " + esc(qNo(d)) : "📝 New quote")}<form id="f" onsubmit="return false">
+    ${d.status==="sent"||d.status==="accepted"?`<div class="note">This quote was already sent. Re-send after editing – the client's link will show the new version.</div>`:""}
+    <label>Client</label>
+    ${sorted.length > 6 ? `<input name="qFind" data-input="qFind" placeholder="🔍 Search name or phone" autocomplete="off">` : ""}
+    <select name="clientId" data-change="qClient">${opt("", "＋ New client (fill in below)", d.clientId)}${sorted.map(c => opt(c.id, qClientLabel(c), d.clientId)).join("")}</select>
+    <div id="qNew">
+      <label>Client name / company *</label><input name="nName" value="${esc(d.nName||"")}">
+      <div class="two"><div><label>Phone</label><input name="nPhone" type="tel" value="${esc(d.nPhone||"")}"></div><div><label>Email (optional)</label><input name="nEmail" type="email" value="${esc(d.nEmail||"")}"></div></div>
+      <label>Address</label><input name="nAddr" value="${esc(d.nAddr||"")}">
+      <div class="small" id="qNewHint">${d.clientId ? "✅ Client details filled in. Edits here also update the client record." : "Will be saved as a 💬 quote client – no need to type it again next time."}</div>
+    </div>
+    <label>Service</label><select name="type" data-change="qType">${Q_TYPES.map(t => opt(t[0], t[2] + " · " + t[1], d.type)).join("")}</select>
+    <div class="two"><div><label>Frequency</label><select name="freq">${Q_FREQ.map(x => opt(x[0], x[2], d.freq||"")).join("")}</select></div>
+      <div><label>Valid (days)</label><input name="validDays" type="number" inputmode="numeric" min="1" max="180" value="${esc(d.validDays||30)}"></div></div>
+    ${["eol","home","first","deep","oneoff"].includes(d.type)?`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><div><label>Bedrooms</label><input name="bed" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.bed||"")}"></div><div><label>Bathrooms</label><input name="bath" type="number" inputmode="decimal" step="0.5" min="0" max="20" placeholder="separate WC = 0.5" value="${esc(d.bath||"")}"></div><div><label>Living & dining</label><input name="living" type="number" inputmode="numeric" min="0" max="20" value="${esc(d.living||"")}"></div></div>`:""}
+    ${Q_FLYER_TYPES.includes(d.type) ? `<div class="card" style="margin-top:12px;padding:10px;border-left:5px solid #16a34a">
+      <label class="addon" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="flyerOn" ${d.flyer?.on?"checked":""} data-change="qFlyer"><span><b>📰 Client has our flyer</b> (main item discounted, add-ons full price)</span></label>
+      <div class="row" style="gap:8px;align-items:center;margin-top:6px"><span class="small grow">Discount %</span><input name="flyerPct" type="number" inputmode="numeric" min="0" max="90" value="${esc(d.flyer?.pct ?? 20)}" data-input="qCalc" style="max-width:90px;margin:0"></div></div>` : ""}
+    <label>Items (prices ex GST – 10% GST added automatically)</label>
+    <div class="small" style="margin-bottom:4px">Each line: description / − qty ＋ / unit price $. Walk through the property tapping ＋ as you count.</div>
+    <div id="qItems">${(d.items||[]).map((it,i) => `<div class="qitem"${it.base?' style="border-color:#0b2545"':""}>${it.base?`<div class="small" style="margin-bottom:4px"><b>⭐ Main item</b>: price for the whole clean (qty 1${Q_FLYER_TYPES.includes(d.type) ? "; the flyer discount applies to this line only" : ""})</div>`:""}
+      <div class="qdl"><input name="d_${i}" maxlength="120" value="${esc(it.d||"")}" placeholder="Description (English)"><span class="qamt" id="qa_${i}">${esc(moneyD((Number(it.qty)||0)*(Number(it.unit)||0)))}</span></div>
+      <div class="qline"><button class="btn qpm" data-a="qStep" data-id="${i}" data-v="-1" aria-label="minus 1">−</button><input name="q_${i}" type="number" inputmode="decimal" step="1" min="0" value="${esc(it.qty??1)}" data-input="qCalc" aria-label="quantity"><button class="btn qpm pri" data-a="qStep" data-id="${i}" data-v="1" aria-label="plus 1">＋</button><input class="qu" name="u_${i}" type="number" inputmode="decimal" step="0.01" value="${esc(it.unit??"")}" data-input="qCalc" placeholder="Unit $" aria-label="unit price"><button class="btn ghost" data-a="qDelRow" data-id="${i}" aria-label="delete">✕</button></div></div>`).join("")}</div>
+    <button class="btn" data-a="qAddRow" style="margin-top:6px">＋ Custom item</button>
+    <div class="small" style="margin:10px 0 4px">Quick add (tap to add 1, tap again for +1 – e.g. tap sliding windows 6 times = 6 panels; prices editable):</div>
+    <div class="qchips">${qChipsHtml(d)}</div>
+    <div class="qtot" id="qTot">${qTotHtml(ex, gst, total, d.freq, qDiscLine(d))}</div>
+    ${["home","first"].includes(d.type)?`<div class="card" style="margin-top:12px;padding:10px">
+      <label class="addon" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="regOn" ${d.reg?.on?"checked":""} data-change="qRegToggle"><span><b>🔁 Include regular clean options</b> (Regular clean – your choices)</span></label>
+      <div id="qRegBox" style="display:${d.reg?.on?"block":"none"}">
+        <label>Regular clean scope (printed on quote)</label><input name="regDesc" maxlength="120" value="${esc(d.reg?.desc||"")}" placeholder="e.g. 1 Bed + 1 Bath + Living & Dining + Kitchen + Study">
+        <label>Standard rate per clean $ (ex GST, full price – no flyer discount)</label><input name="regRate" type="number" inputmode="decimal" step="0.01" value="${esc(d.reg?.rate??"")}" data-input="qCalc" placeholder="e.g. 135">
+        <label>Discount %</label><div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px">${Q_REG_FREQ.map(([k,,def,zh]) => `<div><div class="small">${zh}</div><input name="regPct_${k}" type="number" inputmode="numeric" min="0" max="90" value="${esc(d.reg?.pct?.[k] ?? def)}" data-input="qCalc"></div>`).join("")}</div>
+        <div id="qReg" style="margin-top:8px">${qRegHtml(d)}</div>
+      </div></div>`:""}
+    <label>What's included (printed on quote, one per line, editable)</label><textarea name="scope" style="min-height:150px">${esc(d.scope||"")}</textarea>
+    <label>Notes (optional, printed on quote)</label><textarea name="notes" style="min-height:70px" placeholder="e.g. Access via key safe. Price based on property being empty.">${esc(d.notes||"")}</textarea>
+    <div style="height:14px"></div><button class="btn pri full" data-a="saveQuote">Save quote</button></form>`);
+}
+const qTotHtml = (ex, gst, total, freq, disc) => `${disc ? `<div class="row" style="color:#16a34a"><span class="grow">📰 Flyer discount (main item only, included in subtotal)</span><b>${esc(moneyS(disc.unit))}</b></div>` : ""}<div class="row"><span class="grow">Subtotal ex GST</span><b>${esc(moneyD(ex))}</b></div><div class="row"><span class="grow">GST 10%</span><b>${esc(moneyD(gst))}</b></div><div class="row big"><span class="grow">Total incl. GST${freq?" / visit":""}</span><b>${esc(moneyD(total))}</b></div>`;
+function qRead(){
+  const d = S.qDraft || {}, f = $("#f"); if(!f) return d;
+  ["clientId","nName","nPhone","nEmail","nAddr","type","freq","validDays","bed","bath","living","scope","notes"].forEach(k => { if(f.elements[k]) d[k] = f.elements[k].value; });
+  d.items = (d.items||[]).map((it,i) => ({...it, d: (f.elements["d_"+i]?.value ?? it.d).slice(0,120), qty: f.elements["q_"+i]?.value ?? it.qty, unit: f.elements["u_"+i]?.value ?? it.unit}));
+  if(f.elements.flyerOn) d.flyer = {on: f.elements.flyerOn.checked, pct: f.elements.flyerPct.value};
+  if(f.elements.regOn) d.reg = {on: f.elements.regOn.checked, desc: String(f.elements.regDesc.value||"").slice(0,120), rate: f.elements.regRate.value,
+    pct: Object.fromEntries(Q_REG_FREQ.map(([k]) => [k, f.elements["regPct_"+k].value]))};
+  return d;
+}
+function quoteView(id){
+  const q = (S.quotes||[]).find(x => x.id===id); if(!q) return;
+  const [st, cls] = qStatus(q), {ex, gst, total} = qSum(q);
+  openSheet(`${sheetHead("Quote " + esc(qNo(q)))}
+    <div class="row"><div class="grow"><div class="name">${esc(q.clientName)}</div><div class="sub">${esc(q.address||"")}${q.phone?" · "+esc(q.phone):""}</div></div><span class="tag ${cls}">${st}</span></div>
+    <div class="sub" style="margin-top:6px">${esc(qType(q.type)[2])}${q.freq?" · "+esc(qFreq(q.freq)[2]):""} · quoted ${esc(zhDate(q.date))} · valid to ${esc(zhDate(q.validUntil))}</div>
+    <div class="card" style="margin-top:10px">${qLines(q).map(i => `<div class="row" style="padding:3px 0"><span class="grow">${esc(i.d)}${Number(i.qty)!==1?` × ${esc(i.qty)}`:""}</span><span style="text-align:right">${i.discPct?`<s class="small">${esc(moneyD(i.orig))}</s> `:""}${esc(moneyD(qAmt(i)))}${i.discPct?`<div class="small" style="color:#16a34a">${esc(i.discPct)}% discount</div>`:""}</span></div>`).join("")}
+      <div class="qtot">${qTotHtml(ex, gst, total, q.freq, qDiscLine(q))}</div></div>
+    ${q.response?`<div class="note">${q.response.decision==="accept"?"✅ Client accepted":"✖ Client declined"}${q.response.name?" · Signed: "+esc(q.response.name):""}${q.respondedAt?" · "+esc(zhDate(String(q.respondedAt).slice(0,10))):""}${q.response.comment?`<div>"${esc(q.response.comment)}"</div>`:""}</div>`:""}
+    <div class="btns">
+      <button class="btn pri" data-a="qSend" data-id="${q.id}">📤 Send to client</button>
+      <button class="btn" data-a="qPdf" data-id="${q.id}">📄 Preview PDF</button>
+      <button class="btn" data-a="qEdit" data-id="${q.id}">✏️ Edit</button>
+      ${q.status==="accepted" ? `<button class="btn pri" data-a="qSchedule" data-id="${q.id}">📅 Schedule</button>` : `<button class="btn" style="color:#166534;border-color:#a7dbb8" data-a="qMark" data-id="${q.id}" data-v="accepted">🎉 Client accepted</button>`}
+      ${q.status!=="declined" && q.status!=="accepted" ? `<button class="btn" data-a="qMark" data-id="${q.id}" data-v="declined">✖ Client declined</button>` : ""}
+      <button class="btn" data-a="qCopy" data-id="${q.id}">📋 Duplicate</button>
+      <button class="btn ghost" style="color:var(--red)" data-a="qDelete" data-id="${q.id}">Delete</button>
+    </div>
+    <div class="small" style="margin-top:10px">📤 Send: SMS with an "accept quote" link – when the client taps Accept it shows up here.<br>📄 PDF: the formal quote, to send by email, WhatsApp or SMS.</div>`);
+}
+async function qPublish(q){
+  // 公開版只放客戶看得到的內容（報價單本來就會給客戶）
+  const t = q.token || newToken(), {ex, gst, total} = qSum(q);
+  const pub = {no: qNo(q), firstName: qFirst(q.clientName), fullName: String(q.clientName||"").slice(0,80), address: String(q.address||"").slice(0,160), service: qType(q.type)[1], freq: q.freq ? qFreq(q.freq)[1] : "",
+    items: qLines(q).slice(0,30).map(i => ({d: String(i.d||"").slice(0,120), qty: Number(i.qty), unit: Number(i.unit), amt: qAmt(i), ...(i.discPct ? {discPct: Number(i.discPct), orig: Number(i.orig)} : {})})),
+    ex, gst, total, scope: String(q.scope||"").split("\n").map(s => s.trim()).filter(Boolean).slice(0,15).map(s => s.slice(0,160)), notes: String(q.notes||"").slice(0,600),
+    ...(qRegOk(q) ? {reg: {desc: String(q.reg.desc||"").slice(0,120), inc: qRegRows(q).inc, base: qRegRows(q).base, rows: qRegRows(q).rows.map(x => ({f: x.en, pct: x.pct, ex: x.ex, gst: x.gst, price: x.price}))}} : {}),
+    date: q.date, validUntilStr: q.validUntil, validUntil: new Date(q.validUntil + "T23:59:59"), phone: "0410 676 909"};
+  await api.set("quoteTokens", t, pub);
+  if(!q.token) await api.update("quotes", q.id, {token: t});
+  return {...q, token: t};
+}
+function qSendForm(q){
+  openSheet(`${sheetHead("📤 Send quote " + esc(qNo(q)))}<form id="f" onsubmit="return false">
+    <div class="sub">${esc(q.clientName)}${q.phone?" · "+esc(q.phone):" · ⚠️ No phone"}</div>
+    <label>Message (editable)</label><textarea name="msg" style="min-height:160px" data-input="qMsg">${esc(qSmsText(q))}</textarea>
+    <div style="height:10px"></div>
+    <button class="btn pri full" data-a="qSharePdf" data-id="${q.id}">📄 Send PDF quote (SMS / email / WhatsApp)</button>
+    <div style="height:8px"></div>
+    ${q.phone?`<a class="btn full" style="display:flex;width:100%;justify-content:center;box-sizing:border-box" id="qSmsLink" data-id="${q.id}" target="_top" href="${smsHref(q.phone, qSmsText(q))}" data-a="qMarkSent">💬 SMS link only (client can accept online)</a>`:""}
+    <div style="height:8px"></div><button class="btn full" data-a="qCopyText">Copy text (backup)</button>
+    <div class="small" style="margin-top:8px">The client opens the link to view and Accept. Valid until ${esc(zhDate(q.validUntil))} – after that it can't be accepted.</div></form>`);
+}
+
+/* ---- 報價單 PDF ---- */
+function buildQuotePdf(q){
+  const W = 595.28, H = 841.89, M = 48, CW = W - 2*M;
+  const pages = [[]]; let ops = pages[0];
+  const cx = document.createElement("canvas").getContext("2d");
+  const clean = t => String(t ?? "").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/²/g,"2").replace(/[^\x20-\x7E\xA0-\xFF]/g,"?");
+  const tw = (t, size, bold) => { cx.font = `${bold?"bold ":""}${size}px Helvetica, Arial, sans-serif`; return cx.measureText(clean(t)).width; };
+  const ps = t => "(" + clean(t).replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)") + ")";
+  const f = n => n.toFixed(2);
+  const NAVY = [0.141,0.204,0.302], BLUE = [0.231,0.435,0.847], GREY = [0.45,0.45,0.45], LIGHT = [0.965,0.97,0.98], WHITE = [1,1,1], BLACK = [0,0,0], TEAL = [0.075,0.659,0.62];
+  const text = (x, y, t, size, o = {}) => { const bold = !!o.bold, col = o.color || BLACK; let xx = x; const w = tw(t, size, bold);
+    if(o.align === "right") xx = x - w; if(o.align === "center") xx = x - w/2;
+    ops.push(`BT /${bold?"F2":"F1"} ${size} Tf ${col.join(" ")} rg ${f(xx)} ${f(H-y)} Td ${ps(t)} Tj ET`); };
+  const rect = (x, y, w, h, fill, stroke) => { let o = "q "; if(fill) o += `${fill.join(" ")} rg `; if(stroke) o += `${stroke.join(" ")} RG 0.75 w `;
+    o += `${f(x)} ${f(H-y-h)} ${f(w)} ${f(h)} re ${fill&&stroke?"B":fill?"f":"S"} Q`; ops.push(o); };
+  const hline = (y, col, lw, x1 = M, x2 = W-M) => ops.push(`q ${col.join(" ")} RG ${lw} w ${f(x1)} ${f(H-y)} m ${f(x2)} ${f(H-y)} l S Q`);
+  const wrap = (t, size, bold, maxW) => { const words = clean(t).split(" "); const lines = []; let cur = "";
+    for(const w of words){ const s2 = cur ? cur + " " + w : w; if(tw(s2, size, bold) <= maxW || !cur) cur = s2; else { lines.push(cur); cur = w; } }
+    if(cur) lines.push(cur); return lines.length ? lines : [""]; };
+  const st = S.settings, {ex, gst, total} = qSum(q), per = q.freq ? " per visit" : "";
+  const footer = () => { hline(H-46, [0.87,0.87,0.87], 0.75); text(M, H-32, "MSJ Spotless Solution Pty Ltd  |  ABN " + (st.abn||BIZ.abn) + "  |  0410 676 909  |  " + (st.invEmail||BIZ.email), 7.5, {color:GREY});
+    text(W-M, H-32, "Trust. Connect. Clean.", 7.5, {bold:true, color:NAVY, align:"right"}); };
+  let y = 0;
+  const need = h => { if(y + h > H - 70){ footer(); ops = []; pages.push(ops); y = 60; } };
+  // 抬頭
+  rect(0, 0, W, 8, NAVY, null);
+  text(M, 52, st.bizName||BIZ.name, 15, {bold:true, color:NAVY});
+  text(M, 68, "ABN " + (st.abn||BIZ.abn) + "   |   Phone 0410 676 909", 9, {color:GREY});
+  text(M, 81, (st.invEmail||BIZ.email) + "   |   Epping NSW 2121", 9, {color:GREY});
+  text(W-M, 54, "QUOTATION", 24, {bold:true, color:NAVY, align:"right"});
+  text(W-M, 72, "Quote No: " + qNo(q), 10, {bold:true, align:"right"});
+  text(W-M, 86, "Date: " + dmy(q.date) + "    Valid until: " + dmy(q.validUntil), 9, {color:GREY, align:"right"});
+  hline(100, NAVY, 1.5);
+  // 客戶 / 服務
+  text(M, 124, "PREPARED FOR", 8, {bold:true, color:GREY}); text(W/2+10, 124, "SERVICE", 8, {bold:true, color:GREY});
+  text(M, 140, q.clientName, 11, {bold:true});
+  let cy = 154; wrap(q.address||"", 9.5, false, CW/2-20).slice(0,2).forEach(l => { text(M, cy, l, 9.5); cy += 13; });
+  if(q.phone){ text(M, cy, q.phone, 9.5, {color:GREY}); cy += 13; }
+  text(W/2+10, 140, qType(q.type)[1], 11, {bold:true});
+  let sy = 154; text(W/2+10, sy, "Frequency: " + qFreq(q.freq)[1], 9.5); sy += 13;
+  const qLv = q.living || qMergedLiving(q);
+  if(q.bed || q.bath || qLv){ text(W/2+10, sy, [q.bed ? q.bed + " bedroom" + (Number(q.bed)>1?"s":"") : "", q.bath ? q.bath + " bathroom" + (Number(q.bath)>1?"s":"") : "", qLv ? qLv + " living & dining" : ""].filter(Boolean).join(", "), 9.5); sy += 13; }
+  y = Math.max(cy, sy) + 18;
+  // 表格
+  const cw = [CW*0.58, CW*0.1, CW*0.16, CW*0.16]; const xs = [M]; cw.forEach(c => xs.push(xs[xs.length-1] + c));
+  const head = () => { rect(M, y, CW, 24, NAVY, null); ["DESCRIPTION","QTY","UNIT PRICE","AMOUNT"].forEach((h,i) => text(i===0 ? xs[0]+8 : xs[i+1]-8, y+16, h, 8.5, {bold:true, color:WHITE, align: i===0 ? "left" : "right"})); y += 24; };
+  head();
+  const rows = qLines(q);
+  rows.forEach((it, idx) => { const lines = wrap(it.d, 9.5, false, cw[0]-16); const rh = Math.max(it.discPct ? 34 : 24, lines.length*12 + 12);
+    if(y + rh > H - 70){ need(rh + 30); head(); }
+    if(idx % 2) rect(M, y, CW, rh, LIGHT, null);
+    lines.forEach((l,i) => text(xs[0]+8, y + 16 + i*12, l, 9.5));
+    text(xs[2]-8, y+16, String(Number(it.qty)), 9.5, {align:"right"}); text(xs[3]-8, y+16, moneyS(it.unit), 9.5, {align:"right"});
+    if(it.discPct){ const o = moneyS(it.orig), ow = tw(o, 8, false); text(xs[4]-8, y+12, o, 8, {color:GREY, align:"right"}); hline(y+9.5, GREY, 0.6, xs[4]-8-ow, xs[4]-8);
+      text(xs[4]-8, y+23, moneyS(qAmt(it)), 9.5, {bold:true, align:"right"}); text(xs[3]-8, y+28, it.discPct + "% discount", 7.5, {bold:true, color:[0.09,0.55,0.25], align:"right"}); }
+    else text(xs[4]-8, y+16, moneyS(qAmt(it)), 9.5, {align:"right"});
+    y += rh; });
+  hline(y, [0.8,0.8,0.8], 0.75); y += 20;
+  // 合計
+  need(80); const SX = W - M - CW*0.45;
+  text(SX+8, y, "Subtotal (excl. GST)", 9.5, {bold:true}); text(W-M-8, y, moneyD(ex), 9.5, {align:"right"}); y += 18;
+  text(SX+8, y, "GST (10%)", 9.5, {bold:true}); text(W-M-8, y, moneyD(gst), 9.5, {align:"right"}); y += 10;
+  rect(SX, y, W-M-SX, 26, NAVY, null); text(SX+8, y+17, "TOTAL INC GST" + (per ? " (PER VISIT)" : ""), 9.5, {bold:true, color:WHITE}); text(W-M-8, y+17, moneyD(total), 11, {bold:true, color:WHITE, align:"right"});
+  y += 42;
+  // 定期清潔選項（外加 GST）
+  if(qRegOk(q)){ const {base, inc, rows: rr} = qRegRows(q);
+    need(70); text(M, y, "Regular clean - your choices", 11, {bold:true, color:NAVY}); y += 15;
+    wrap("Ongoing home clean" + (q.reg.desc ? " (" + q.reg.desc + ")" : "") + " at " + moneyD(base) + " + GST per clean (" + moneyD(inc) + " incl. GST). Choose a frequency for a discount; one-off add-ons are not included.", 9, false, CW)
+      .forEach(l => { need(13); text(M, y, l, 9); y += 12; });
+    y += 4; need(20 + rr.length*19 + 26);
+    const rx = [M, M + CW*0.40, M + CW*0.55, M + CW*0.72, M + CW*0.84, W-M];
+    rect(M, y, CW, 20, NAVY, null); text(rx[0]+8, y+14, "FREQUENCY", 8.5, {bold:true, color:WHITE}); text((rx[1]+rx[2])/2, y+14, "DISCOUNT", 8.5, {bold:true, color:WHITE, align:"center"});
+    text(rx[3]-8, y+14, "PRICE", 8.5, {bold:true, color:WHITE, align:"right"}); text(rx[4]-8, y+14, "GST", 8.5, {bold:true, color:WHITE, align:"right"}); text(rx[5]-8, y+14, "TOTAL", 8.5, {bold:true, color:WHITE, align:"right"}); y += 20;
+    rr.forEach((x, i) => { if(i % 2) rect(M, y, CW, 19, LIGHT, null); text(rx[0]+8, y+13, x.en, 9.5); text((rx[1]+rx[2])/2, y+13, x.pct ? x.pct + "% off" : "-", 9.5, {align:"center"});
+      text(rx[3]-8, y+13, moneyD(x.ex), 9.5, {align:"right"}); text(rx[4]-8, y+13, moneyD(x.gst), 9.5, {align:"right"}); text(rx[5]-8, y+13, moneyD(x.price), 9.5, {bold:true, align:"right"}); y += 19; });
+    hline(y, [0.8,0.8,0.8], 0.75); y += 14;
+    wrap("Prices per clean, GST added on top. The first clean is charged as quoted above. The regular discount applies from the second clean onwards while the schedule is maintained.", 8, false, CW).forEach(l => { need(12); text(M, y, l, 8, {color:GREY}); y += 11; });
+    y += 14; }
+  // 服務內容
+  const scope = String(q.scope||"").split("\n").map(s => s.trim()).filter(Boolean);
+  if(scope.length){ need(40); text(M, y, "What's included", 11, {bold:true, color:NAVY}); y += 16;
+    scope.forEach(s => { const ls = wrap(s, 9.5, false, CW-18); need(ls.length*13 + 4); rect(M+2, y-6, 4, 4, TEAL, null); ls.forEach((l,i) => text(M+14, y + i*13, l, 9.5)); y += ls.length*13 + 4; });
+    y += 10; }
+  if(q.notes){ need(40); text(M, y, "Notes", 11, {bold:true, color:NAVY}); y += 16;
+    String(q.notes).split("\n").forEach(p => wrap(p, 9.5, false, CW).forEach(l => { need(14); text(M, y, l, 9.5); y += 13; })); y += 10; }
+  // 條款
+  const terms = ["All prices in AUD and exclude GST. GST (10%) is added on top and shown in the total.",
+   "This quote is valid until " + dmy(q.validUntil) + ". Prices are based on the details provided and an inspection where applicable.",
+   "Fully insured ($10 million public liability + workers compensation). To accept, tap the link in our text or reply to us."].flatMap(s => wrap(s, 8.5, false, CW));
+  if(y + 16 + (terms.length-1)*12 + 4 > H - 52) need(9999);
+  text(M, y, "Terms", 11, {bold:true, color:NAVY}); y += 16;
+  terms.forEach(l => { text(M, y, l, 8.5, {color:GREY}); y += 12; });
+  footer();
+  if(pages.length > 1) pages.forEach((p, i) => { ops = p; text(W-M, 22, qNo(q) + "  |  Page " + (i+1) + " of " + pages.length, 7.5, {color:GREY, align:"right"}); });
+  // 組成 PDF（可多頁）
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", null,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
+  const kids = [];
+  pages.forEach(p => { const content = p.join("\n"); objs.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`); const cIdx = objs.length;
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${cIdx} 0 R >>`); kids.push(objs.length + " 0 R"); });
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+  objs.push(`<< /Title ${ps("MSJ Quote " + qNo(q))} /Producer (MSJ Schedule) >>`);
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o,i) => { offs.push(out.length); out += `${i+1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length+1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10,"0") + " 00000 n \n").join("");
+  out += `trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info ${objs.length} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const bytes = new Uint8Array(out.length); for(let i=0;i<out.length;i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+  return bytes;
+}
+async function qSharePdf(q, text){
+  const zh = [q.clientName, q.address, q.scope, q.notes, ...(q.items||[]).map(i=>i.d)].filter(x => /[^\x00-\xFF²–—‘’“”]/.test(String(x||"")));
+  if(zh.length && !confirmDo("Quotes must be in English – these parts contain non-English text that will print as \"?\":\n\n" + zh.map(x => "• " + String(x).split("\n").find(l => /[^\x00-\xFF²–—‘’“”]/.test(l)).slice(0,40)).join("\n") + "\n\nTap ✏️ Edit to fix it first. Continue anyway?")) return false;
+  const name = `MSJ_Quote_${qNo(q)}.pdf`, file = new File([buildQuotePdf(q)], name, {type:"application/pdf"});
+  try { if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share(text ? {files:[file], text} : {files:[file]}); return true; } }
+  catch(e){ if(e.name === "AbortError") return false; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast("PDF downloaded"); return true;
+}
+// 客戶在連結上按 Accept / Decline → 自動寫回報價（只在 admin 端執行）
+function applyQuoteResponses(){
+  if(S.role!=="admin" || !S.qResp || !S.quotes) return;
+  S.qResp.forEach(r => { const q = S.quotes.find(x => x.token===r.id); if(!q || q.respId===r.id) return;
+    const acc = r.decision==="accept";
+    api.update("quotes", q.id, {status: acc ? "accepted" : "declined", respId: r.id, respondedAt: new Date().toISOString(),
+      response: {decision: acc ? "accept" : "decline", name: String(r.name||"").slice(0,80), comment: String(r.comment||"").slice(0,1000)}}).catch(()=>{});
+    const c = S.clients.find(x => x.id===q.clientId);
+    if(acc && isQuoteClient(c)) api.update("clients", c.id, {status:"client", convertedAt: new Date().toISOString()}).catch(()=>{});
+    toast(acc ? `🎉 ${q.clientName} accepted quote ${qNo(q)}` : `${q.clientName} declined quote ${qNo(q)}`); });
+}
+
 /* ---------------- 隊長模式 ---------------- */
 // 老闆端：把「昨天～21 天後」每組的工作，同步一份「不含價格」的副本到 crewJobs，隊長只讀得到這份
 let crewSyncT = null;
@@ -1073,15 +1474,15 @@ function cashSettleCard(list){
   const row = j => { const amt = Number(j.amount)||0, owed = Number(j.cashOwed)||0, notDone = j.status!=="done";
     const cur = j.cashDeferred ? "defer" : j.cashCollected ? (j.cashPrevCollected||!owed ? "all" : "this") : (owed ? "all" : "all");
     return `<div style="padding:8px 0;border-top:1px solid #eee"><div class="row"><div class="grow"><b>${esc(j.clientName)}</b>${notDone?` <span class="tag">Not done</span>`:""}</div><b>${money(amt+owed)}</b></div>
-      ${owed?`<div class="small">含上次 ${money(owed)}</div>`:""}
+      ${owed?`<div class="small">incl. last time ${money(owed)}</div>`:""}
       <select name="cash_${esc(j.id)}" ${notDone?"disabled":""}>
-        ${opt("all", owed?`✅ ${money(amt+owed)}（含上次）`:`✅ ${money(amt)}`, cur)}
-        ${owed?opt("this", `只這次 ${money(amt)}`, cur):""}
-        ${opt("defer", "⏭ 下次", cur)}
+        ${opt("all", owed?`✅ ${money(amt+owed)} (incl. last time)`:`✅ ${money(amt)}`, cur)}
+        ${owed?opt("this", `This visit only ${money(amt)}`, cur):""}
+        ${opt("defer", "⏭ Next time", cur)}
       </select></div>`; };
   return `<div class="card" style="margin-top:16px"><form id="cashF" onsubmit="return false">
-    <div class="name">今日確認 ${settled?`<span class="tag ok">Submitted</span>`:""}</div>
-    <div class="sub">收工後填就好。預設都是 ✅，只要改成「⏭ 下次」的那幾家。</div>
+    <div class="name">Today's confirmation ${settled?`<span class="tag ok">Submitted</span>`:""}</div>
+    <div class="sub">Fill in after work. Everything defaults to ✅ – only change the ones paying next time.</div>
     ${cash.map(row).join("")}
     <div style="height:10px"></div><button class="btn pri full" data-a="ldSettle">${settled?"Update summary":"Submit today's summary"}</button></form></div>`;
 }
@@ -1101,7 +1502,7 @@ function leaderView(){
       ${notes.length?`<div class="note">⚠️ Notes: ${notes.map(esc).join("<br>")}</div>`:""}
       ${j.leaderNote?`<div class="note" style="background:#eef4ff;color:#23407a">📝 My note: ${esc(j.leaderNote)}</div>`:""}
       ${fbNote(j)}
-      ${isCash(j)?`<div class="note" style="background:${j.cashCollected?"#e7f6ec;color:#166534":"#fff7e0;color:#7a5200"}">📌 ${j.amount!==""&&j.amount!=null?`<b>${money(j.amount)}</b>`:""}${j.cashCollected?" · ✅":j.cashDeferred?" · ⏭ 下次":""}${!j.cashCollected&&j.cashOwed?`<div>＋上次 <b>${money(j.cashOwed)}</b>（${esc((j.cashOwedDates||"").split(",").filter(Boolean).map(zhDate).join("、"))}）＝ <b>${money((Number(j.amount)||0)+Number(j.cashOwed))}</b></div>`:""}</div>`:""}
+      ${isCash(j)?`<div class="note" style="background:${j.cashCollected?"#e7f6ec;color:#166534":"#fff7e0;color:#7a5200"}">📌 ${j.amount!==""&&j.amount!=null?`<b>${money(j.amount)}</b>`:""}${j.cashCollected?" · ✅":j.cashDeferred?" · ⏭ Next time":""}${!j.cashCollected&&j.cashOwed?`<div>+ last time <b>${money(j.cashOwed)}</b> (${esc((j.cashOwedDates||"").split(",").filter(Boolean).map(zhDate).join(", "))}) = <b>${money((Number(j.amount)||0)+Number(j.cashOwed))}</b></div>`:""}</div>`:""}
       <div class="btns">
         ${j.address?`<a class="btn" href="${mapUrl(j.address)}" target="_blank" rel="noopener">Navigate</a>`:""}
         ${j.phone?`<a class="btn" href="tel:${telNum(j.phone)}">Call</a>`:""}
@@ -1191,6 +1592,10 @@ function fbForm(j, leader){ if(!j) return;
     <div style="height:14px"></div><button class="btn pri full" data-a="saveFb" data-id="${j.id}" data-ld="${leader?1:0}">Save feedback</button></form>`); }
 
 /* ---------------- 動作 ---------------- */
+function ack(p, ms = 5000){ return new Promise((res, rej) => { let late = false;
+  const t = setTimeout(() => { late = true; res(); }, ms);
+  p.then(v => { clearTimeout(t); if(!late) res(v); }, e => { clearTimeout(t); if(late) toast("⚠️ Cloud sync failed: " + (e.code||e.message)); else rej(e); }); }); }
+function withTimeout(p, ms, msg){ return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]); }
 const run = async (fn, ok) => { try { await fn(); if(ok) toast(ok); return true; } catch(e){ console.error(e); toast("Failed: "+(e.code||e.message)); return false; } };
 const confirmDo = msg => window.confirm(msg);
 
@@ -1254,9 +1659,9 @@ const A = {
     if(done && el?.tagName==="A") upd.feedbackSmsAt = new Date().toISOString();
     const ok = await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, done?"Marked as done":"Marked as not done"); },
   ldCash: async (id, el) => { const j = S.ldJobs.find(x=>x.id===id); if(!j || !isCash(j)) return; const v = !j.cashCollected;
-    if(!v && !confirmDo("確定改回「未確認」？")) return;
+    if(!v && !confirmDo("Change back to unconfirmed?")) return;
     const upd = {cashCollected: v, cashCollectedAt: v?new Date().toISOString():"", cashCollectedBy: S.user.email, cashPrevCollected: v && el?.dataset.prev==="1"};
-    await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, v?"已確認":"已改回未確認"); },
+    await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, v?"Confirmed":"Changed back to unconfirmed"); },
   ldSettle: async () => {
     const f = $("#cashF"); if(!f) return; const now = new Date().toISOString(), me = S.user.email; let n = 0, owe = 0;
     const todo = (S.ldJobs||[]).filter(j => isCash(j) && j.status==="done" && j.date===todayStr() && f.elements["cash_"+j.id]);
@@ -1267,12 +1672,12 @@ const A = {
         : {cashCollected:true, cashCollectedAt:now, cashCollectedBy:me, cashPrevCollected: v==="all" && Number(j.cashOwed)>0, cashDeferred:false, cashDeferredAt:"", cashDeferredBy:me};
       if(v==="defer") owe++; else n++;
       await api.update("jobs", j.id, upd); await api.update("crewJobs", j.id, upd); } });
-    if(ok) toast(`已送出：✅ ${n} 家${owe?`、⏭ ${owe} 家`:""}`); },
+    if(ok) toast(`Submitted: ✅ ${n}${owe?`, ⏭ ${owe}`:""}`); },
   ldDefer: async id => { const j = S.ldJobs.find(x=>x.id===id); if(!j || !isCash(j)) return; const v = !j.cashDeferred;
     const upd = {cashDeferred: v, cashDeferredAt: v?new Date().toISOString():"", cashDeferredBy: S.user.email};
-    await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, v?"已記錄：下次":"已取消"); },
+    await run(async () => { await api.update("jobs", id, upd); await api.update("crewJobs", id, upd); }, v?"Noted: next time":"Cancelled"); },
   cashJob: async id => { const j = S.jobs.find(x=>x.id===id); if(!j) return; const v = !j.cashCollected;
-    await run(() => api.update("jobs", id, {cashCollected: v, cashCollectedAt: v?new Date().toISOString():"", cashCollectedBy: S.user.email, cashSettledWith: ""}), v?"已確認":"已改回未確認"); },
+    await run(() => api.update("jobs", id, {cashCollected: v, cashCollectedAt: v?new Date().toISOString():"", cashCollectedBy: S.user.email, cashSettledWith: ""}), v?"Confirmed":"Changed back to unconfirmed"); },
   ldFbSms: id => { const upd = {feedbackSmsAt: new Date().toISOString()};
     api.update("jobs", id, upd).then(() => api.update("crewJobs", id, upd)).catch(()=>{}); },
   ldFb: id => fbForm(S.ldJobs.find(x=>x.id===id), true),
@@ -1373,6 +1778,71 @@ const A = {
   newClient: () => clientForm({recurring:false}),
   newQuote: () => clientForm({recurring:false, status:"quote", serviceType:"quote"}),
   cf: id => { S.cf = id; render(); },
+  qFilter: id => { S.qf = id; render(); },
+  qOpen: id => quoteView(id),
+  newQuoteDoc: () => quoteForm(qNewDraft("")),
+  quoteForClient: id => quoteForm(qNewDraft(id)),
+  qEdit: id => { const q = (S.quotes||[]).find(x=>x.id===id); if(q) quoteForm(q); },
+  qCopy: id => { const q = (S.quotes||[]).find(x=>x.id===id); if(!q) return;
+    const {id:_, no, token, status, response, respId, respondedAt, sentAt, scheduledAt, date, validUntil, createdAt, updatedAt, updatedBy, createdBy, ...rest} = q; quoteForm({...rest}); },
+  qAddRow: () => { const d = qRead(), sc = $("#sheet").scrollTop; d.items.push({d:"", qty:1, unit:""}); quoteForm(d); $("#sheet").scrollTop = sc; },
+  qDelRow: id => { const d = qRead(), sc = $("#sheet").scrollTop; d.items.splice(Number(id), 1); quoteForm(d); $("#sheet").scrollTop = sc; },
+  qStep: (id, el) => { const f = $("#f"), inp = f && f.elements["q_" + id]; if(!inp) return;
+    const isBase = !!(S.qDraft?.items||[])[Number(id)]?.base;   // 主項目最少 1，不會被按成 0
+    inp.value = Math.max(isBase ? 1 : 0, (Number(inp.value) || 0) + (Number(el.dataset.v) || 0)); inp.dispatchEvent(new Event("input", {bubbles:true})); },
+  qAddPreset: id => { const d = qRead(), sc = $("#sheet").scrollTop, p = (Q_PRESETS[d.type]||[])[Number(id)]; if(!p) return;
+    if(p.base){ const b = d.items.find(i => i.base); if(b){ b.d = p.d; } else d.items.unshift({base:1, d:p.d, qty:1, unit:""}); }
+    else { const ex = d.items.find(i => !i.base && i.d === p.d);   // 已經有這一行：數量 +1（窗戶片數、百葉組數一直疊加）
+      if(ex) ex.qty = (Number(ex.qty) || 0) + 1; else d.items.push({...(p.k?{k:p.k}:{}), ...(p.m?{m:1}:{}), d:p.d, qty:1, unit: p.u || ""}); }
+    quoteForm(d); $("#sheet").scrollTop = sc; },
+  saveQuote: async () => { const d = qRead();
+    let clientId = d.clientId, c = S.clients.find(x => x.id===clientId);
+    if(!String(d.nName||"").trim()) return toast("Enter the client name");
+    if(!c) clientId = "";
+    const items = (d.items||[]).map(i => ({...(i.k?{k:i.k}:{}), ...(i.base?{base:1}:{}), ...(i.m && !i.base?{m:1}:{}), d: String(i.d||"").trim().slice(0,120), qty: Math.max(0, Number(i.qty)||0), unit: Math.max(0, r2(Number(i.unit)||0))})).filter(i => i.d).slice(0,30);
+    if(!items.some(i => i.qty && i.unit)) return toast("Add at least one item with a quantity and price");
+    if(d.reg?.on && ["home","first"].includes(d.type) && !(Number(d.reg.rate) > 0)) return toast("Enter the regular standard rate, or untick regular clean options");
+    const blank = items.filter(i => !(i.qty && i.unit));
+    if(blank.length && !confirmDo("These items have no price or quantity and won't be printed:\n\n" + blank.map(i => "• " + i.d).join("\n") + "\n\nCancel = go back and fill in, OK = save anyway.")) return;
+    const vd = Math.min(180, Math.max(1, parseInt(d.validDays,10) || 30));
+    const btn = $('[data-a="saveQuote"]'); if(btn){ if(btn.disabled) return; btn.disabled = true; btn.textContent = "Saving…"; }
+    const ok = await run(async () => {
+      if(!c){ const nc = {name: d.nName.trim().slice(0,80), phone: String(d.nPhone||"").trim().slice(0,30), email: String(d.nEmail||"").trim().slice(0,80), address: String(d.nAddr||"").trim().slice(0,160),
+          serviceType: qType(d.type)[3], recurring:false, freqDays:0, notes:"", accessInfo:"", source:"", referredBy:"", addons:[], status:"quote"};
+        const ref = await api.add("clients", nc); clientId = ref.id; c = {id: ref.id, ...nc}; }
+      else { const ch = {}, nv = {name: d.nName.trim().slice(0,80), phone: String(d.nPhone||"").trim().slice(0,30), email: String(d.nEmail||"").trim().slice(0,80), address: String(d.nAddr||"").trim().slice(0,160)};
+        Object.entries(nv).forEach(([k, v]) => { if(v !== (c[k]||"")) ch[k] = v; });
+        if(Object.keys(ch).length){ await api.update("clients", c.id, ch); c = {...c, ...ch}; } }
+      const base = {clientId, clientName: c.name||"", phone: c.phone||"", address: c.address||"", email: c.email||"", type: qType(d.type)[0], freq: qFreq(d.freq)[0], validDays: vd,
+        bed: String(d.bed||"").slice(0,3), bath: (v => v > 0 ? String(Math.round(v*2)/2) : "")(Number(d.bath)), living: String(d.living||"").slice(0,3), items,
+        flyer: Q_FLYER_TYPES.includes(qType(d.type)[0]) && d.flyer?.on ? {on: true, pct: qFlyerPct(d)} : null,
+        reg: ["home","first"].includes(qType(d.type)[0]) && d.reg?.on && Number(d.reg.rate) > 0 ? {on:true, desc: String(d.reg.desc||"").trim().slice(0,120), rate: Math.max(0, r2(Number(d.reg.rate)||0)),
+          pct: Object.fromEntries(Q_REG_FREQ.map(([k,,def]) => [k, Math.min(90, Math.max(0, Number(d.reg.pct?.[k] ?? def) || 0))]))} : null, scope: String(d.scope||"").slice(0,2000), notes: String(d.notes||"").slice(0,1000)};
+      const old = d.id ? (S.quotes||[]).find(x => x.id===d.id) : null;
+      if(old){ const upd = {...base, validUntil: addDays(old.date||todayStr(), vd)}; await api.update("quotes", old.id, upd); if(old.token) await qPublish({...old, ...upd}); S.qOpenId = old.id; }
+      else { const no = await api.claimQuoteNo(), date = todayStr(); const ref = await api.add("quotes", {...base, no, date, validUntil: addDays(date, vd), status:"draft"}); S.qOpenId = ref.id; }
+    }, "Quote saved");
+    if(!ok && btn){ btn.disabled = false; btn.textContent = "Save quote"; }
+    if(ok){ closeSheet(); S.tab = "quotes"; render(); setTimeout(() => quoteView(S.qOpenId), 250); } },
+  qSend: async id => { let q = (S.quotes||[]).find(x => x.id===id); if(!q) return; if(!q.phone) toast("No phone for this client – use 📄 PDF to email it");
+    if(await run(async () => { q = await qPublish(q); })) qSendForm(q); },
+  qMarkSent: id => { const q = (S.quotes||[]).find(x => x.id===id); if(q && q.status!=="accepted" && q.status!=="declined") api.update("quotes", id, {status:"sent", sentAt: new Date().toISOString()}).catch(()=>{}); },
+  qSharePdf: async id => { let q = (S.quotes||[]).find(x => x.id===id); if(!q) return; const text = fval("msg");
+    if(!q.token && !(await run(async () => { q = await qPublish(q); }))) return;
+    if(await qSharePdf(q, text)) A.qMarkSent(id); },
+  qPdf: id => { const q = (S.quotes||[]).find(x => x.id===id); if(q) qSharePdf(q, ""); },
+  qCopyText: async () => { try { await navigator.clipboard.writeText(fval("msg")); toast("Copied"); } catch(e){ toast("Could not copy – long-press the text to copy"); } },
+  qMark: async (id, el) => { const q = (S.quotes||[]).find(x => x.id===id); if(!q) return; const v = el.dataset.v==="accepted" ? "accepted" : "declined";
+    if(!confirmDo(v==="accepted" ? "Mark as accepted? The client becomes a regular client." : "Mark as declined?")) return;
+    const ok = await run(async () => { await api.update("quotes", id, {status: v, respondedAt: new Date().toISOString(), response: {decision: v==="accepted"?"accept":"decline", name:"", comment:"", manual:true}});
+      const c = S.clients.find(x => x.id===q.clientId); if(v==="accepted" && isQuoteClient(c)) await api.update("clients", c.id, {status:"client", convertedAt: new Date().toISOString()}); }, v==="accepted" ? "🎉 Marked accepted" : "Marked declined");
+    if(ok) quoteView(id); },
+  qDelete: async id => { const q = (S.quotes||[]).find(x => x.id===id); if(!q || !confirmDo(`Delete quote ${qNo(q)}? The client's link will stop working.`)) return;
+    if(await run(async () => { if(q.token) await api.remove("quoteTokens", q.token); await api.remove("quotes", id); }, "Deleted")) closeSheet(); },
+  qSchedule: async id => { const q = (S.quotes||[]).find(x => x.id===id); if(!q) return;
+    await api.update("quotes", id, {scheduledAt: new Date().toISOString()}).catch(()=>{});
+    closeSheet(); S.tab = "today"; render();
+    jobForm({clientId: q.clientId, address: q.address, phone: q.phone, serviceType: qType(q.type)[3], addons: qAddons(q), date: S.date}); },
   convertClient: async id => { if(!confirmDo("Mark as won and convert to a client?")) return;
     await run(() => api.update("clients", id, {status:"client", convertedAt: new Date().toISOString()}), "🎉 Converted to client"); },
   editClient: id => clientForm(S.clients.find(c=>c.id===id)),
@@ -1425,11 +1895,26 @@ const A = {
     if(n) return toast(`This crew has ${n} upcoming job(s) – reassign them first`);
     if(confirmDo("Delete crew?")) { await run(() => api.remove("crews", id), "Deleted"); closeSheet(); }
   },
-  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsInvoice:$("#smsTplIV").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim(), smsFeedback:$("#smsTplFB").value.trim(), smsReview:$("#smsTplRV").value.trim(), smsReviewEol:$("#smsTplRVE").value.trim(), smsReviewCommercial:$("#smsTplRVC").value.trim(), smsReviewStrata:$("#smsTplRVS").value.trim(), reviewUrl: /^https:\/\/[^\s<>"]+$/.test($("#reviewUrl").value.trim()) ? $("#reviewUrl").value.trim() : ""}), "Template saved"); },
-  resetTpl: async () => { if(confirmDo("Reset all templates to default?")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsInvoice:DEFAULT_SMS_INVOICE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US, smsFeedback:DEFAULT_SMS_FEEDBACK, smsReview:DEFAULT_SMS_REVIEW, smsReviewEol:DEFAULT_SMS_REVIEW_EOL, smsReviewCommercial:DEFAULT_SMS_REVIEW_COMMERCIAL, smsReviewStrata:DEFAULT_SMS_REVIEW_STRATA}), "Template reset"); }
+  saveTpl: async () => { await run(() => api.set("settings","main",{smsTemplate:$("#smsTpl").value.trim(), smsReschedule:$("#smsTplRS").value.trim(), smsInvoice:$("#smsTplIV").value.trim(), smsLate:$("#smsTplLT").value.trim(), smsLateSoft:$("#smsTplLS").value.trim(), smsCancelClient:$("#smsTplCC").value.trim(), smsCancelUs:$("#smsTplCU").value.trim(), smsFeedback:$("#smsTplFB").value.trim(), smsReview:$("#smsTplRV").value.trim(), smsReviewEol:$("#smsTplRVE").value.trim(), smsReviewCommercial:$("#smsTplRVC").value.trim(), smsReviewStrata:$("#smsTplRVS").value.trim(), smsQuote:$("#smsTplQ").value.trim(), reviewUrl: /^https:\/\/[^\s<>"]+$/.test($("#reviewUrl").value.trim()) ? $("#reviewUrl").value.trim() : ""}), "Template saved"); },
+  resetTpl: async () => { if(confirmDo("Reset all templates to default?")) await run(() => api.set("settings","main",{smsTemplate:DEFAULT_SMS, smsReschedule:DEFAULT_SMS_RESCHEDULE, smsInvoice:DEFAULT_SMS_INVOICE, smsLate:DEFAULT_SMS_LATE, smsLateSoft:DEFAULT_SMS_LATE_SOFT, smsCancelClient:DEFAULT_SMS_CANCEL_CLIENT, smsCancelUs:DEFAULT_SMS_CANCEL_US, smsFeedback:DEFAULT_SMS_FEEDBACK, smsReview:DEFAULT_SMS_REVIEW, smsReviewEol:DEFAULT_SMS_REVIEW_EOL, smsReviewCommercial:DEFAULT_SMS_REVIEW_COMMERCIAL, smsReviewStrata:DEFAULT_SMS_REVIEW_STRATA, smsQuote:DEFAULT_SMS_QUOTE}), "Template reset"); }
 };
 
 const CHANGE = {
+  qFlyer: () => { const d = qRead(), t = qSum(d), el = $("#qTot"); if(el) el.innerHTML = qTotHtml(t.ex, t.gst, t.total, d.freq, qDiscLine(d)); },
+  qRegToggle: el => { const b = $("#qRegBox"); if(b) b.style.display = el.checked ? "block" : "none";
+    // 定期價預設用主項目的「標準價」（Flyer 折扣不算進定期價）
+    const f = $("#f"), r = f?.elements.regRate, d = qRead(), bl = qLines({...d, flyer: null}).find(i => i.base);   // 原價（含客餐廳），不含 Flyer 折扣
+    if(el.checked && r && !r.value && bl && qAmt(bl) > 0){ r.value = qAmt(bl); r.dispatchEvent(new Event("input", {bubbles:true})); } },
+  qClient: el => { const f = $("#f"), c = S.clients.find(x => x.id===el.value), h = $("#qNewHint"); if(!f) return;
+    [["nName","name"],["nPhone","phone"],["nEmail","email"],["nAddr","address"]].forEach(([k, ck]) => { if(f.elements[k]) f.elements[k].value = c ? (c[ck]||"") : ""; });
+    if(h) h.textContent = c ? "✅ Client details filled in. Edits here also update the client record." : "Will be saved as a 💬 quote client – no need to type it again next time."; },
+  qType: () => { const old = S.qDraft?.type, d = qRead(); if(old===d.type) return;
+    if(!String(d.scope||"").trim() || d.scope===Q_SCOPE[old]) d.scope = Q_SCOPE[d.type] || "";
+    d.items.forEach(i => { if(i.base && (!i.d || i.d===qType(old)[1] || (Q_PRESETS[old]||[]).some(p => p.base && p.d===i.d))) i.d = qType(d.type)[1]; });
+    const rec = t => ["commercial","strata"].includes(t);
+    if(rec(d.type) && !d.freq) d.freq = "weekly";
+    else if(["eol","oneoff"].includes(d.type) || (rec(old) && !rec(d.type) && d.freq==="weekly")) d.freq = "";
+    quoteForm(d); },
   invCalc: () => { const f = $("#f"); if(!f || !f.elements.gstMode) return; const m = fval("gstMode"), a = Number(fval("total"));
     $("#amtLabel").textContent = m==="ex" ? "Amount $ (ex GST)" : "Amount $ (inc GST)";
     const box = $("#invCalc"); if(!(a>0)){ box.textContent = "Enter an amount to see the breakdown"; return; }
@@ -1448,17 +1933,35 @@ const CHANGE = {
   smsRefresh: (el) => { const j = S.jobs.find(x=>x.id===el.dataset.id); $("#f").elements.msg.value = buildSms(j, fval("date"), fval("time"), el.dataset.kind||"confirm"); syncSmsLink(); }
 };
 
+// 防止連按：同一個動作還在處理中（例如儲存），再按會被忽略，按鈕也會暫時變灰
+const BUSY = new Set();
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-a]"); if(!el) return;
-  const fn = A[el.dataset.a]; if(!fn) return;
+  const key = el.dataset.a, fn = A[key]; if(!fn) return;
   if(el.tagName==="BUTTON" || el.id==="mask") e.preventDefault();
-  fn(el.dataset.id, el, e);
+  if(BUSY.has(key)) return;
+  const r = fn(el.dataset.id, el, e);
+  if(r && typeof r.then === "function"){ BUSY.add(key); const isBtn = el.tagName==="BUTTON"; if(isBtn) el.disabled = true;
+    Promise.resolve(r).catch(() => {}).finally(() => { BUSY.delete(key); if(isBtn && el.isConnected) el.disabled = false; }); }
 });
 document.addEventListener("change", e => { const k = e.target.dataset.change; if(k && CHANGE[k]) CHANGE[k](e.target); });
 function syncSmsLink(){ const a = $("#smsLink"); if(!a) return; const j = S.jobs.find(x=>x.id===a.dataset.id); a.href = smsHref(j.phone, fval("msg")); }
 document.addEventListener("input", e => {
   if(e.target.dataset.input==="smsMsg") return syncSmsLink();
   if(e.target.dataset.input==="invCalc") return CHANGE.invCalc();
+  if(e.target.dataset.input==="qFind"){ const v = e.target.value.trim().toLowerCase(), sel = $("#f select[name=clientId]"); if(!sel) return;
+    // iPhone 不支援隱藏 <option>，所以直接重建選單，只留符合的客戶
+    const digits = v.replace(/\D/g, ""), cur = sel.value;
+    const hit = qSortedClients().filter(c => !v || String(c.name||"").toLowerCase().includes(v) || (digits.length >= 3 && String(c.phone||"").replace(/\D/g,"").includes(digits)) || String(c.address||"").toLowerCase().includes(v));
+    const isJob = e.target.dataset.pick === "pickClient", pick = () => isJob ? CHANGE.pickClient() : CHANGE.qClient(sel);
+    sel.innerHTML = opt("", isJob ? (v ? `— ${hit.length} found —` : "— Select client —") : (v ? `＋ New client (${hit.length} found)` : "＋ New client (fill in below)"), cur) + hit.map(c => opt(c.id, qClientLabel(c), cur)).join("");
+    if(v && hit.length === 1 && cur !== hit[0].id){ sel.value = hit[0].id; pick(); }
+    else if(cur && !hit.some(c => c.id===cur)) sel.insertAdjacentHTML("beforeend", opt(cur, qClientLabel(S.clients.find(x => x.id===cur)||{name:""}), cur));
+    return; }
+  if(e.target.dataset.input==="qCalc"){ const d = qRead(), t = qSum(d), el = $("#qTot");
+    (d.items||[]).forEach((it,i) => { const a = $("#qa_" + i); if(a) a.textContent = moneyD((Number(it.qty)||0)*(Number(it.unit)||0)); });
+    const ch = $(".qchips"); if(ch) ch.innerHTML = qChipsHtml(d); if(el) el.innerHTML = qTotHtml(t.ex, t.gst, t.total, d.freq, qDiscLine(d)); const rg = $("#qReg"); if(rg) rg.innerHTML = qRegHtml(d); return; }
+  if(e.target.dataset.input==="qMsg"){ const a = $("#qSmsLink"); const q = a && (S.quotes||[]).find(x => x.id===a.dataset.id); if(q) a.href = smsHref(q.phone, fval("msg")); return; }
   if(e.target.dataset.input==="q"){
     S.q = e.target.value; const pos = e.target.selectionStart; render();
     const i = $('[data-input="q"]'); i.focus(); i.setSelectionRange(pos,pos);
