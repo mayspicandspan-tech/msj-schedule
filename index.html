@@ -644,7 +644,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.38</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.39</div>`;
 }
 
 
@@ -718,6 +718,36 @@ function kpiView(from, to){
         <div class="card"><div class="name" style="margin-bottom:6px">📍 全部客戶來源</div>${src.length ? bar(src) : ""}${none?`<div class="small" style="margin-top:4px">未填來源 ${none} 位</div>`:""}</div>`; })()}
     <div class="card"><div class="name" style="margin-bottom:6px">近 6 個月新客戶</div>${trend}</div>`;
 }
+// 📍 從地址抓出區域（Suburb），例如「150A Ray Road, Epping NSW 2121」→ Epping
+const STREET_WORDS = /^(road|rd|street|st|avenue|ave|av|drive|dr|place|pl|crescent|cres|court|ct|way|lane|ln|parade|pde|highway|hwy|close|cl|boulevard|blvd|terrace|tce|circuit|cct|grove|gr|square|sq|walk|mews|row|esplanade|esp)$/i;
+const titleCase = t => t.toLowerCase().replace(/\b[a-z]/g, m => m.toUpperCase());
+function suburbOf(addr){
+  let a = String(addr||"").replace(/\s+/g, " ").trim(); if(!a) return "";
+  a = a.replace(/,?\s*(australia)\s*$/i, "");
+  const m = a.match(/(?:^|,)\s*([A-Za-z][A-Za-z' .-]*?)\s+(NSW|VIC|QLD|ACT|SA|WA|TAS|NT)\b/i);
+  if(m){ const parts = m[1].trim().split(" "); const st = parts.findIndex(w => STREET_WORDS.test(w)); return titleCase((st >= 0 ? parts.slice(st+1) : parts).join(" ").trim()) || ""; }
+  const parts = a.split(",").map(x => x.trim()).filter(Boolean);
+  let last = parts.length > 1 ? parts[parts.length-1] : a;
+  last = last.replace(/\b\d{4}\b/g, "").replace(/\b(NSW|VIC|QLD|ACT|SA|WA|TAS|NT)\b/ig, "").replace(/\s+/g, " ").trim();
+  const w = last.split(" "), st = w.map(x => STREET_WORDS.test(x)).lastIndexOf(true);
+  const sub = st >= 0 ? w.slice(st+1).join(" ") : (parts.length > 1 ? last : w.slice(-1).join(" "));
+  return /[a-z]/i.test(sub) && !/^\d/.test(sub) ? titleCase(sub) : "";
+}
+function areaView(from, to, done){
+  const m = {}; const get = k => m[k] ||= {name:k, clients:0, quoteCl:0, newCl:0, jobs:0, quotes:0, acc:0};
+  S.clients.forEach(c => { const a = get(suburbOf(c.address) || "（地址沒寫區域）"); if(isQuoteClient(c)) a.quoteCl++; else a.clients++;
+    const d = tsYmd(c.createdAt); if(d >= from && d <= to) a.newCl++; });
+  done.forEach(j => get(suburbOf(j.address) || "（地址沒寫區域）").jobs++);
+  (S.quotes||[]).filter(q => q.date >= from && q.date <= to && q.status !== "draft").forEach(q => { const a = get(suburbOf(q.address) || "（地址沒寫區域）"); a.quotes++; if(q.status==="accepted") a.acc++; });
+  const list = Object.values(m).filter(x => x.clients || x.quoteCl || x.jobs || x.quotes).sort((a,b) => (b.clients - a.clients) || (b.jobs - a.jobs) || (b.quotes - a.quotes));
+  if(!list.length) return "";
+  const max = Math.max(1, ...list.map(x => x.clients + x.quoteCl));
+  return `<h3>📍 各區域</h3><div class="card"><div class="small" style="margin-bottom:6px">客戶數是全部的客戶；工作、新客戶、報價是上面選的這段期間。</div>
+    ${list.slice(0, 20).map(x => `<div style="padding:7px 0;border-top:1px solid var(--line)"><div class="row"><div class="grow"><b>${esc(x.name)}</b></div><b>${x.clients}</b><span class="small">&nbsp;位客戶</span></div>
+      <div style="height:6px;background:#eef1f6;border-radius:3px;margin:4px 0"><div style="height:6px;width:${Math.round((x.clients + x.quoteCl)/max*100)}%;background:var(--navy);border-radius:3px"></div></div>
+      <div class="small">${[x.quoteCl ? `💬 報價中 ${x.quoteCl}` : "", x.newCl ? `🆕 新客戶 ${x.newCl}` : "", x.jobs ? `✅ 工作 ${x.jobs}` : "", x.quotes ? `📝 報價 ${x.quotes}（接受 ${x.acc}）` : ""].filter(Boolean).join(" · ") || "這段期間沒有活動"}</div></div>`).join("")}
+    ${list.length > 20 ? `<div class="small" style="margin-top:6px">還有 ${list.length - 20} 個區域</div>` : ""}</div>`;
+}
 function reportView(){
   const [from,to] = rpRange(), t = todayStr();
   const done = rpJobs();
@@ -742,6 +772,7 @@ function reportView(){
     ${pending.length?`<div class="banner" style="margin-top:8px">⏳ 這段期間有 ${pending.length} 個過去的工作還沒按「完成」</div>`:""}
     ${byCrew.length?`<h3>各小組</h3><div class="card">${byCrew.map(x=>`<div class="row" style="padding:4px 0"><i style="width:10px;height:10px;border-radius:5px;background:${crewColor(x.c.id)}"></i><div class="grow">${esc(x.c.name)}</div><b>${x.n}</b></div>`).join("")}</div>`:""}
     ${bySvc.length?`<h3>各服務類型</h3><div class="card">${bySvc.map(x=>`<div class="row" style="padding:4px 0"><div class="grow">${esc(x.sv[1])}</div><b>${x.n}</b></div>`).join("")}</div>`:""}
+    ${areaView(from, to, done)}
     ${(() => { const fb = done.filter(j=>j.feedbackRating||j.feedbackText); if(!fb.length) return "";
       const rated = fb.filter(j=>Number(j.feedbackRating)>0), avg = rated.length ? rated.reduce((a,j)=>a+Number(j.feedbackRating),0)/rated.length : 0;
       const ac = {}; fb.forEach(j => (j.feedbackAreas||[]).forEach(a => ac[a] = (ac[a]||0)+1)); const acl = Object.entries(ac).sort((a,b)=>b[1]-a[1]);
@@ -754,8 +785,8 @@ function reportView(){
 function exportCsv(){
   const done = rpJobs(), [from,to] = rpRange();
   const q = csvCell;
-  const lines = [["Date","Time","Client","Address","Service","Crew","Invoice No"].map(q).join(",")];
-  done.forEach(j => { lines.push([j.date, j.time, j.clientName, j.address, svcEn(j), crewOf(j.crewId)?.name||"", j.invoice?.no||""].map(q).join(",")); });
+  const lines = [["Date","Time","Client","Address","Suburb","Service","Crew","Invoice No"].map(q).join(",")];
+  done.forEach(j => { lines.push([j.date, j.time, j.clientName, j.address, suburbOf(j.address), svcEn(j), crewOf(j.crewId)?.name||"", j.invoice?.no||""].map(q).join(",")); });
   saveFile(`MSJ_completed_${from}_to_${to}.csv`, "﻿"+lines.join("\n"), "text/csv");
 }
 // iPhone：優先用分享選單（可存到「檔案」）；不支援時改用下載
