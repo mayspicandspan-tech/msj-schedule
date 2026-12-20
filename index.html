@@ -644,7 +644,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.39</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.40</div>`;
 }
 
 
@@ -720,17 +720,22 @@ function kpiView(from, to){
 }
 // 📍 從地址抓出區域（Suburb），例如「150A Ray Road, Epping NSW 2121」→ Epping
 const STREET_WORDS = /^(road|rd|street|st|avenue|ave|av|drive|dr|place|pl|crescent|cres|court|ct|way|lane|ln|parade|pde|highway|hwy|close|cl|boulevard|blvd|terrace|tce|circuit|cct|grove|gr|square|sq|walk|mews|row|esplanade|esp)$/i;
+// 名字是「St 開頭」的區，例如 St Ives、St Leonards，不要把 St 當成 Street
+const SAINT_SUBURBS = /^(ives|ives chase|leonards|marys|peters|clair|johns park|andrews|helens park|kilda|albans|george|georges basin)$/i;
+const saintFix = (words, i) => { const rest = words.slice(i+1).join(" ").trim(); return /^(st\.?|saint)$/i.test(words[i]||"") && SAINT_SUBURBS.test(rest) ? "St " + rest : rest; };
 const titleCase = t => t.toLowerCase().replace(/\b[a-z]/g, m => m.toUpperCase());
 function suburbOf(addr){
   let a = String(addr||"").replace(/\s+/g, " ").trim(); if(!a) return "";
   a = a.replace(/,?\s*(australia)\s*$/i, "");
   const m = a.match(/(?:^|,)\s*([A-Za-z][A-Za-z' .-]*?)\s+(NSW|VIC|QLD|ACT|SA|WA|TAS|NT)\b/i);
-  if(m){ const parts = m[1].trim().split(" "); const st = parts.findIndex(w => STREET_WORDS.test(w)); return titleCase((st >= 0 ? parts.slice(st+1) : parts).join(" ").trim()) || ""; }
+  if(m){ const parts = m[1].trim().split(" "); let st = -1; parts.forEach((w,i) => { if(STREET_WORDS.test(w) && !(i===0 && SAINT_SUBURBS.test(parts.slice(1).join(" ")) && /^(st\.?|saint)$/i.test(w))) st = i; });
+    return titleCase(st >= 0 ? saintFix(parts, st) : parts.join(" ").replace(/^saint\b/i, "St").trim()) || ""; }
   const parts = a.split(",").map(x => x.trim()).filter(Boolean);
   let last = parts.length > 1 ? parts[parts.length-1] : a;
   last = last.replace(/\b\d{4}\b/g, "").replace(/\b(NSW|VIC|QLD|ACT|SA|WA|TAS|NT)\b/ig, "").replace(/\s+/g, " ").trim();
   const w = last.split(" "), st = w.map(x => STREET_WORDS.test(x)).lastIndexOf(true);
-  const sub = st >= 0 ? w.slice(st+1).join(" ") : (parts.length > 1 ? last : w.slice(-1).join(" "));
+  let sub = st >= 0 ? saintFix(w, st) : (parts.length > 1 ? last : w.slice(-1).join(" "));
+  if(st >= 0 && /^st\.?$/i.test(w[st]) && !SAINT_SUBURBS.test(sub) && st > 0 && STREET_WORDS.test(w[st-1]) === false && SAINT_SUBURBS.test(w.slice(st).join(" ").replace(/^st\.?\s*/i,""))) sub = "St " + sub;
   return /[a-z]/i.test(sub) && !/^\d/.test(sub) ? titleCase(sub) : "";
 }
 function areaView(from, to, done){
