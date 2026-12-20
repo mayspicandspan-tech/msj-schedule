@@ -644,7 +644,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.41</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.42</div>`;
 }
 
 
@@ -783,7 +783,13 @@ function reportView(){
       const ac = {}; fb.forEach(j => (j.feedbackAreas||[]).forEach(a => ac[a] = (ac[a]||0)+1)); const acl = Object.entries(ac).sort((a,b)=>b[1]-a[1]);
       return `<h3>⭐ 客戶反饋</h3><div class="card"><div class="name">${rated.length?avg.toFixed(1)+" / 5 "+stars(Math.round(avg)):""}（${fb.length} 則）</div>
         ${acl.length?`<div class="note" style="margin:6px 0">👎 最常被勾「待改進」：${acl.map(([a,n])=>esc(fbAreaZh(a))+" "+n+" 次").join("、")}</div>`:""}
-        ${fb.slice().reverse().slice(0,20).map(j=>`<div style="padding:6px 0;border-top:1px solid #eee"><b>${esc(j.clientName)}</b> <span class="small">${esc(zhDate(j.date))} · ${esc(crewOf(j.crewId)?.name||"")}</span><div>${stars(j.feedbackRating)} ${esc(j.feedbackText||"")}</div></div>`).join("")}</div>`; })()}
+        ${(() => { const lst = fb.slice().reverse(); return lst.slice(0, S.fbAll ? lst.length : 10).map(j => { const sub = suburbOf(j.address), byClient = j.feedbackBy==="客戶本人" || !!j.fbRespId;
+          return `<div style="padding:8px 0;border-top:1px solid #eee"><div class="row"><div class="grow"><b>${esc(j.clientName)}</b>${sub?` <span class="small">· ${esc(sub)}</span>`:""}</div><span>${stars(j.feedbackRating)}</span></div>
+          <div class="small">${esc(zhDate(j.date))} · ${esc(svcZh(j))} · ${esc(crewOf(j.crewId)?.name||"")}</div>
+          ${j.feedbackText?`<div style="margin-top:3px">「${esc(j.feedbackText)}」</div>`:""}
+          ${(j.feedbackAreas||[]).length?`<div class="small" style="color:#b45309">👎 待改進：${(j.feedbackAreas||[]).map(a=>esc(fbAreaZh(a))).join("、")}</div>`:""}
+          <div class="small" style="margin-top:2px;color:${byClient?"#16a34a":"#64748b"}">${byClient ? "✍️ 客戶本人填寫" : `📝 由 ${esc(j.feedbackBy||"我們")} 記錄`}</div></div>`; }).join("")
+          + (lst.length > 10 ? `<button class="btn full" style="margin-top:8px" data-a="fbAll">${S.fbAll ? "收起，只看最近 10 則" : `顯示全部 ${lst.length} 則反饋`}</button>` : ""); })()}</div>`; })()}
     <h3>完成清單</h3>${rows || `<div class="empty">這段期間沒有已完成的工作</div>`}
     ${done.length?`<div style="height:10px"></div><button class="btn pri full" data-a="exportCsv">匯出 CSV</button>`:""}`;
 }
@@ -1824,6 +1830,7 @@ const A = {
   qAddRow: () => { const d = qRead(), sc = $("#sheet").scrollTop; d.items.push({d:"", qty:1, unit:""}); quoteForm(d); $("#sheet").scrollTop = sc; },
   qDelRow: id => { const d = qRead(), sc = $("#sheet").scrollTop; d.items.splice(Number(id), 1); quoteForm(d); $("#sheet").scrollTop = sc; },
   areaAll: () => { S.areaAll = !S.areaAll; render(); },
+  fbAll: () => { S.fbAll = !S.fbAll; render(); },
   qStep: (id, el) => { const f = $("#f"), inp = f && f.elements["q_" + id]; if(!inp) return;
     const isBase = !!(S.qDraft?.items||[])[Number(id)]?.base;   // 主項目最少 1，不會被按成 0
     inp.value = Math.max(isBase ? 1 : 0, (Number(inp.value) || 0) + (Number(el.dataset.v) || 0)); inp.dispatchEvent(new Event("input", {bubbles:true})); },
