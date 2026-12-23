@@ -646,7 +646,7 @@ function settingsView(){
     <div class="card"><div class="sub">目前登入：${esc(S.user.email)}</div>
       <div class="btns"><button class="btn danger" data-a="logout">登出</button>
       ${DEMO?`<button class="btn ghost" data-a="resetDemo">重設示範資料</button>`:""}</div></div>
-    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.48</div>`;
+    <div class="small" style="text-align:center;margin-top:16px">MSJ Spotless Solution · Phase 2 · v5.49</div>`;
 }
 
 
@@ -1523,7 +1523,9 @@ const EOL_CHECKLIST = [
 ];
 const CHK_KEYS = EOL_CHECKLIST.flatMap(sec => sec.items.map((_, i) => sec.id + i));
 // 報價／排班時就選好「客戶自己做」的額外項目 → 檢查表自動標好
-const SELF_OPTS = EOL_CHECKLIST.find(sec => sec.id === "x").items.map((it, i) => ({k: "x" + i, zh: it[0], en: it[1]}));
+const SELF_OPTS = [...(() => { const l = EOL_CHECKLIST.find(sec => sec.id === "l"), i = l.items.findIndex(it => /^Balcony/.test(it[1]));
+    return i < 0 ? [] : [{k: "l" + i, zh: "陽台／露台", en: "Balcony / patio"}]; })(),
+  ...EOL_CHECKLIST.find(sec => sec.id === "x").items.map((it, i) => ({k: "x" + i, zh: it[0], en: it[1]}))];
 const selfOf = x => (Array.isArray(x?.clientSelf) ? x.clientSelf : []).filter(k => SELF_OPTS.some(o => o.k === k));
 const selfBox = (sel, label) => `<label>${label}</label><div class="addons">${SELF_OPTS.map(o => `<label class="addon"><input type="checkbox" name="selfK" value="${o.k}" ${sel.includes(o.k)?"checked":""}><span>${esc(o.zh)}</span></label>`).join("")}</div>`;
 const selfVals = () => [...document.querySelectorAll('#f input[name="selfK"]:checked')].map(x => x.value).filter(k => SELF_OPTS.some(o => o.k === k));
@@ -1539,7 +1541,7 @@ function chkPhotoGate(j, isAdmin){
   if(isAdmin) return confirmDo(`📷 這個退租工作還有 ${miss.length} 張必拍照片沒打勾：\n\n${list}\n\n確定照片都拍好了，要標記完成嗎？`);
   alert(`📷 還有 ${miss.length} 張必拍照片沒打勾：\n\n${list}\n\n請拍完照片、在檢查表打勾後，才能按「完成」。`);
   ACTIONS_OPEN_CHK(j.id); return false; }
-const chkCount = j => { const c = j.checklist || {}; return CHK_REQ.filter(k => c[k]).length; };
+const chkCount = j => { const c = chkEff(j); return CHK_REQ.filter(k => c[k]).length; };
 const chkBtn = j => { if(!hasChecklist(j)) return ""; const n = chkCount(j), all = n === CHK_REQ.length, self = Object.values(chkEff(j)).filter(v => v === "self").length;
   return `<button class="btn" style="${all?"color:#166534;border-color:#a7dbb8":"color:#7c2d12;border-color:#f5c9a8"}" data-a="chkOpen" data-id="${j.id}">📋 檢查表 ${n}/${CHK_REQ.length}${all?" ✅":""}${self?` · 🙋${self}`:""}</button>`; };
 let chkPending = {}, chkTimer = null;
