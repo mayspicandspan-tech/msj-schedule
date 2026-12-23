@@ -85,7 +85,7 @@ async function main(){
       <div class="sub">Quoted ${esc(dmy(q.date))} · Valid until ${esc(dmy(q.validUntilStr))}</div>
     </div>
     <div class="card">
-      ${items.map(i => `<div class="item row"><div class="grow">${esc(i.d)}${Number(i.qty) !== 1 ? ` <span class="sub">× ${esc(i.qty)}</span>` : ""}</div><div class="amt">${Number(i.discPct) ? `<s class="sub">${esc(money(i.orig))}</s><br>` : ""}${esc(money(i.amt != null ? Number(i.amt) : Number(i.qty) * Number(i.unit)))}${Number(i.discPct) ? `<div class="sub" style="color:#16a34a;font-weight:600">${esc(Number(i.discPct))}% discount</div>` : ""}</div></div>`).join("")}
+      ${items.map(i => `<div class="item row"><div class="grow">${esc(i.d)}${Number(i.qty) !== 1 ? ` <span class="sub">× ${esc(i.qty)}</span>` : ""}</div><div class="amt">${Number(i.discPct) || (i.lbl && i.orig != null) ? `<s class="sub">${esc(money(i.orig))}</s><br>` : ""}${esc(money(i.amt != null ? Number(i.amt) : Number(i.qty) * Number(i.unit)))}${Number(i.discPct) ? `<div class="sub" style="color:#16a34a;font-weight:600">${esc(Number(i.discPct))}% discount</div>` : i.lbl && i.orig != null ? `<div class="sub" style="color:#16a34a;font-weight:600">Special price</div>` : ""}</div></div>`).join("")}
       <div class="tot" style="margin-top:8px">
         <div class="sub" style="text-align:right;margin-bottom:4px">Prices exclude GST · GST added below</div>
         <div class="row"><span class="grow">Subtotal (excl. GST)</span><span class="amt">${esc(money(q.ex))}</span></div>
@@ -98,6 +98,7 @@ async function main(){
       ${regRows.map(r => `<div class="item row"><div class="grow">${esc(r.f)} <span class="sub">${Number(r.pct) ? esc(Number(r.pct)) + "% off" : ""}</span></div><div class="amt">${r.ex != null ? `<span class="sub">${esc(money(r.ex))} + GST = </span>` : ""}${esc(money(r.price))}</div></div>`).join("")}
       <div class="sub" style="margin-top:6px">The first clean is charged as quoted above. The regular discount applies from the second clean onwards while the schedule is maintained.</div></div>` : ""}
     ${scope.length ? `<div class="card"><h3>What's included</h3><ul>${scope.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
+    ${Array.isArray(q.excl) && q.excl.length ? `<div class="card"><h3>Not included – client to arrange</h3><ul>${q.excl.slice(0,10).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}
     ${q.notes ? `<div class="card"><h3>Notes</h3><div style="white-space:pre-line">${esc(q.notes)}</div></div>` : ""}
     <div class="card terms">Fully insured with $10 million public liability and workers compensation. All prices in AUD, GST included in the total. Payment details are provided on your tax invoice.</div>
     <div class="card" id="act">
